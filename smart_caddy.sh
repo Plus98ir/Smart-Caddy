@@ -4610,21 +4610,27 @@ LOGIN_PAGE = r"""<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Smart Caddy</title>
 <link rel="icon" id="fav" href="data:,">
-<meta name="color-scheme" content="dark">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet">
+<meta name="color-scheme" content="dark light">
+<script>(function(){var m=window.matchMedia('(prefers-color-scheme: light)'),k='sc-theme',d=document.documentElement;
+function pick(){var v='auto';try{v=localStorage.getItem(k)||'auto';}catch(_){}d.setAttribute('data-theme',v==='auto'?(m.matches?'light':'dark'):v);d.setAttribute('data-pick',v);}
+pick();if(m.addEventListener)m.addEventListener('change',pick);
+window.scTheme=function(){var o=['auto','dark','light'],n=o[(o.indexOf(d.getAttribute('data-pick')||'auto')+1)%3];try{localStorage.setItem(k,n);}catch(_){}pick();return n;};})();</script>
+
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 @font-face{font-family:"Flags";font-display:swap;unicode-range:U+1F1E6-1F1FF,U+1F3F4,U+E0062-E007F;
   src:url("https://cdn.jsdelivr.net/npm/country-flag-emoji-polyfill@0.1.8/dist/TwemojiCountryFlags.woff2") format("woff2")}
 :root{
   --bg:#0c0d10; --card:#131519; --ink:#eceef2; --mut:#a3a8b3; --line:rgba(226,230,238,.1);
-  --acc:#8f80ff; --acc-2:#52c3ff; --acc-ink:#0b0c10; --bad:#ff7d8c; color-scheme:dark;
+  --acc:#8f80ff; --acc-2:#52c3ff; --acc-ink:#0b0c10; --bad:#ff7d8c; --sunk:rgba(0,0,0,.3); --hl:rgba(255,255,255,.08); color-scheme:dark;
 }
+html[data-theme=light]{--bg:#f4f5f7; --card:#fff; --ink:#15181e; --mut:#4f5664; --line:rgba(20,24,33,.12); --bad:#cf3f4d; --sunk:#f1f2f5; --hl:rgba(20,24,33,.06); color-scheme:light}
 *{box-sizing:border-box}
 html{background:var(--bg)}
 body{background:transparent}
 body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px 16px;color:var(--ink);overflow:hidden;
-  font:15px/1.6 Flags,Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-html[lang=fa] body{font-family:Flags,Vazirmatn,Inter,"Segoe UI",Tahoma,sans-serif}
+  font:15px/1.6 Flags,"IBM Plex Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+html[lang=fa] body{font-family:Flags,Vazirmatn,"IBM Plex Sans","Segoe UI",Tahoma,sans-serif}
 .bg{position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--bg)}
 .bg i{display:none}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:32px 28px;width:100%;max-width:400px}
@@ -4635,16 +4641,16 @@ h1{font-size:19px;margin:0;font-weight:600}
 .host{font-size:12.5px;color:var(--mut);margin-top:1px;direction:ltr;text-align:start;overflow-wrap:anywhere}
 label{display:block;font-size:13px;font-weight:500;margin:0 0 7px}
 input{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;
-  background:rgba(0,0,0,.3);color:var(--ink);font:inherit;font-size:14.5px;margin-bottom:16px}
+  background:var(--sunk);color:var(--ink);font:inherit;font-size:14.5px;margin-bottom:16px}
 input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent)}
 button{width:100%;font:inherit;font-size:15px;font-weight:600;padding:12px;border-radius:12px;border:0;
   background:var(--acc);color:var(--acc-ink);cursor:pointer}
 button:hover{filter:brightness(1.08)}
 button:disabled{opacity:.55;cursor:default}
-.lang{display:inline-flex;padding:3px;border-radius:99px;background:rgba(255,255,255,.08);border:1px solid var(--line)}
+.lang{display:inline-flex;padding:3px;border-radius:99px;background:var(--hl);border:1px solid var(--line)}
 .lang button{width:auto;border-radius:99px;background:transparent;color:var(--mut);box-shadow:none;
   font-size:12px;font-weight:500;padding:4px 10px}
-.lang button.on{background:var(--ink);color:#0b0a14;font-weight:600}
+.lang button.on{background:var(--ink);color:var(--bg);font-weight:600}
 .srv{display:flex;align-items:center;justify-content:center;gap:9px;padding:10px 14px;margin:-8px 0 22px;border-radius:14px;
   font-weight:600;font-size:15px;background:color-mix(in srgb,var(--acc) 12%,transparent);
   border:1px solid color-mix(in srgb,var(--acc) 40%,transparent);overflow-wrap:anywhere}
@@ -4780,12 +4786,17 @@ PAGE = r"""<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="dark light">
+<script>(function(){var m=window.matchMedia('(prefers-color-scheme: light)'),k='sc-theme',d=document.documentElement;
+function pick(){var v='auto';try{v=localStorage.getItem(k)||'auto';}catch(_){}d.setAttribute('data-theme',v==='auto'?(m.matches?'light':'dark'):v);d.setAttribute('data-pick',v);}
+pick();if(m.addEventListener)m.addEventListener('change',pick);
+window.scTheme=function(){var o=['auto','dark','light'],n=o[(o.indexOf(d.getAttribute('data-pick')||'auto')+1)%3];try{localStorage.setItem(k,n);}catch(_){}pick();return n;};})();</script>
+
 <title>Smart Caddy</title>
 <link rel="icon" id="fav" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 @font-face{font-family:"Flags";font-display:swap;unicode-range:U+1F1E6-1F1FF,U+1F3F4,U+E0062-E007F;
   src:url("https://cdn.jsdelivr.net/npm/country-flag-emoji-polyfill@0.1.8/dist/TwemojiCountryFlags.woff2") format("woff2")}
@@ -4797,9 +4808,19 @@ PAGE = r"""<!doctype html>
   --ok:#5fe3a1; --warn:#ffc24d; --bad:#ff7d8c; --add:#5fe3a1; --del:#ff9aa5;
   --r:16px; --r-sm:10px;
   --blur:none;
-  --font:Flags,Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --font:Flags,"IBM Plex Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sunk:rgba(0,0,0,.25); --hl:var(--hl);
   color-scheme:dark;
+}
+/* light theme: same roles, light values (picked with the theme button; 'auto' follows the system) */
+html[data-theme=light]{
+  --bg:#f4f5f7; --glass:#ffffff; --glass-2:#f0f1f4; --glass-3:#e6e8ed;
+  --stroke:rgba(20,24,33,.10); --stroke-2:rgba(20,24,33,.18);
+  --ink:#15181e; --mut:#4f5664; --dim:#7a808c;
+  --sunk:#f1f2f5; --hl:rgba(20,24,33,.06);
+  --ok:#14945e; --warn:#a86b12; --bad:#cf3f4d; --add:#14945e; --del:#cf3f4d;
+  color-scheme:light;
 }
 *{box-sizing:border-box}
 html{background:var(--bg)}
@@ -4832,7 +4853,7 @@ header.bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 
 .dot.down{background:var(--bad);box-shadow:0 0 0 3px rgba(255,125,140,.18)}
 .lang{display:inline-flex;padding:3px;border-radius:99px;background:var(--glass-2);border:1px solid var(--stroke)}
 .lang button{border:0;background:transparent;color:var(--mut);font-size:12.5px;padding:4px 12px;border-radius:99px}
-.lang button.on{background:var(--ink);color:#0b0a14;font-weight:600}
+.lang button.on{background:var(--ink);color:var(--bg);font-weight:600}
 
 .srv{display:inline-flex;align-items:center;gap:8px;padding:6px 14px 6px 10px;border-radius:99px;font-weight:600;font-size:14px;
   background:color-mix(in srgb,var(--acc) 12%,transparent);border:1px solid color-mix(in srgb,var(--acc) 40%,transparent);
@@ -4841,13 +4862,13 @@ header.bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 
 .srv .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .swatches{display:flex;gap:10px;flex-wrap:wrap}
 .swatches button{width:38px;height:38px;padding:0;border-radius:12px;border:2px solid transparent}
-.swatches button.on{border-color:var(--ink);box-shadow:0 0 0 3px rgba(255,255,255,.15)}
+.swatches button.on{border-color:var(--ink);box-shadow:0 0 0 3px var(--stroke-2)}
 .emojis{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .emojis button{padding:5px 9px;font-size:17px;line-height:1.2;border-radius:10px}
 .bprev{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:16px;border-radius:var(--r-sm);
-  background:rgba(0,0,0,.25);border:1px solid var(--stroke);margin-top:20px}
+  background:var(--sunk);border:1px solid var(--stroke);margin-top:20px}
 .bprev img{width:40px;height:40px;border-radius:10px}
-.bprev .tt{font-size:13px;color:var(--mut);background:rgba(255,255,255,.07);padding:6px 12px;border-radius:8px 8px 0 0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bprev .tt{font-size:13px;color:var(--mut);background:var(--hl);padding:6px 12px;border-radius:8px 8px 0 0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #b-name{direction:inherit;text-align:start;unicode-bidi:plaintext}
 
 /* ---- side menu: icon rail, opens with names on hover (auto-hide); the pin keeps it open.
@@ -4996,7 +5017,7 @@ html[dir=rtl] .sbopts input[type=text]{margin:0 26px 6px 0}
 .rt{font-size:12.5px;color:var(--mut);margin-top:6px;overflow-wrap:anywhere}
 .acts{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
 code{font:12.5px/1.45 var(--mono);direction:ltr;unicode-bidi:isolate;
-  background:rgba(255,255,255,.08);padding:2px 6px;border-radius:6px;overflow-wrap:anywhere}
+  background:var(--hl);padding:2px 6px;border-radius:6px;overflow-wrap:anywhere}
 .tag{font-size:11.5px;padding:2px 9px;border-radius:99px;background:var(--glass-2);border:1px solid var(--stroke);
   color:var(--mut);margin:0 0 5px;margin-inline-end:5px;display:inline-block}
 .tag.ok{color:var(--ok);border-color:rgba(95,227,161,.35);background:rgba(95,227,161,.08)}
@@ -5017,23 +5038,24 @@ code{font:12.5px/1.45 var(--mono);direction:ltr;unicode-bidi:isolate;
 label{display:block;font-size:13px;color:var(--ink);font-weight:500;margin-bottom:7px}
 label .opt{color:var(--dim);font-weight:400}
 input[type=text],input[type=password],select{width:100%;padding:11px 13px;border:1px solid var(--stroke);border-radius:var(--r-sm);
-  background:rgba(0,0,0,.28);color:var(--ink);font:inherit;font-size:14px;transition:border-color .15s,background .15s}
+  background:var(--sunk);color:var(--ink);font:inherit;font-size:14px;transition:border-color .15s,background .15s}
 input[type=text],input[type=password]{direction:ltr;text-align:left}
 input[type=text]::placeholder,input[type=password]::placeholder{color:var(--dim)}
-input[type=text]:focus,input[type=password]:focus,select:focus{outline:none;border-color:var(--acc);background:rgba(0,0,0,.4);
+input[type=text]:focus,input[type=password]:focus,select:focus{outline:none;border-color:var(--acc);background:var(--sunk);
   box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent)}
 input[readonly]{opacity:.65}
 select{appearance:none;-webkit-appearance:none;padding-inline-end:36px;cursor:pointer;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none'%3E%3Cpath d='M1 1.5 6 6.5l5-5' stroke='%23a9a6bd' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat:no-repeat;background-position:right 13px center}
 html[dir=rtl] select{background-position:left 13px center}
-select option{background:#16142a;color:var(--ink)}
+select option{background:var(--glass);color:var(--ink)}
+select{color-scheme:inherit}
 select:disabled{opacity:.45;cursor:default}
 .hint{font-size:12.5px;color:var(--mut);margin-top:8px;line-height:1.7}
 .hint code{font-size:11.5px}
 .route{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;
   gap:10px 8px;align-items:center;margin-bottom:12px;padding:12px;border-radius:var(--r-sm);
-  border:1px solid var(--stroke);background:rgba(0,0,0,.12)}
+  border:1px solid var(--stroke);background:var(--sunk)}
 .route .r-kind{grid-column:1/-1}
 .route .r-help{grid-column:1/-1;margin:0}
 .route .r-warn{grid-column:1/-1;font-size:12.5px;line-height:1.7}
@@ -5047,12 +5069,12 @@ button.rw-fix{flex:none;padding:5px 12px;font-size:12.5px;border-color:rgba(255,
 #rw-sum button.link{padding:2px 6px;color:var(--warn);font-family:var(--mono,ui-monospace,monospace)}
 .pills{display:flex;flex-wrap:wrap;gap:8px}
 .pills label{display:inline-flex;align-items:center;gap:8px;margin:0;cursor:pointer;padding:9px 14px;
-  border-radius:999px;border:1px solid var(--stroke);background:rgba(0,0,0,.18);font-size:13.5px;
-  color:var(--mut);transition:border-color .15s,background .15s,color .15s}
-.pills label:hover{border-color:var(--stroke-2)}
+  border-radius:10px;border:1px solid var(--stroke-2);background:var(--glass-2);font-size:14px;font-weight:500;
+  color:var(--ink);transition:border-color .15s,background-color .15s,color .15s}
+.pills label:hover{background:var(--glass-3)}
 .pills label[hidden]{display:none}
 .pills label:has(input:checked){border-color:var(--acc);color:var(--ink);
-  background:color-mix(in srgb,var(--acc) 14%,transparent)}
+  background:color-mix(in srgb,var(--acc) 16%,var(--glass));box-shadow:inset 0 0 0 1px var(--acc)}
 .pills input{margin:0;flex:none;accent-color:var(--acc);width:15px;height:15px}
 .pills.sm label{padding:6px 11px;font-size:12.5px}
 .kindbox .what,#sni-box .what{font-weight:600;font-size:15px;margin:0 0 12px}
@@ -5072,11 +5094,21 @@ html[dir=rtl] .route .arr{transform:scaleX(-1)}
 .note{font-size:13px;line-height:1.7;padding:12px 16px;border-radius:var(--r-sm);margin-bottom:14px;
   border:1px solid rgba(255,194,77,.35);background:rgba(255,194,77,.08)}
 .checks{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
-.checks label{display:flex;align-items:flex-start;gap:12px;margin:0;cursor:pointer;padding:14px 16px;
-  border-radius:var(--r-sm);border:1px solid var(--stroke);background:rgba(0,0,0,.18);transition:border-color .15s,background .15s}
+.checks label{display:flex;align-items:flex-start;gap:16px;margin:0;cursor:pointer;padding:16px 18px;
+  border-radius:12px;border:1px solid var(--stroke);background:var(--glass-2);transition:border-color .15s,background-color .15s}
 .checks label:hover{border-color:var(--stroke-2)}
-.checks label:has(input:checked){border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent)}
-.checks input{margin:3px 0 0;flex:none;accent-color:var(--acc);width:16px;height:16px}
+.checks label > span{flex:1;min-width:0}
+.checks input[type=checkbox]{order:2;appearance:none;-webkit-appearance:none;position:relative;width:38px;height:22px;
+  margin:1px 0 0;border-radius:11px;background:var(--glass-3);border:1px solid var(--stroke-2);cursor:pointer;
+  transition:background-color .15s,border-color .15s}
+.checks input[type=checkbox]::before{content:"";position:absolute;top:2px;inset-inline-start:2px;width:16px;height:16px;border-radius:50%;
+  background:var(--mut);transition:transform .15s,background-color .15s}
+.checks input[type=checkbox]:checked{background:var(--acc);border-color:var(--acc)}
+.checks input[type=checkbox]:checked::before{background:#fff;transform:translateX(16px)}
+html[dir=rtl] .checks input[type=checkbox]:checked::before{transform:translateX(-16px)}
+.checks input[type=checkbox]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.checks label:has(input:checked){border-color:color-mix(in srgb,var(--acc) 60%,transparent);background:color-mix(in srgb,var(--acc) 8%,var(--glass))}
+.checks input{flex:none}
 .checks b{display:block;font-weight:600;font-size:14px}
 .checks .hint{margin:4px 0 0;font-weight:400}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:18px}
@@ -5095,7 +5127,7 @@ button.link.go:hover{color:var(--ink);background:var(--glass-2)}
 button:disabled{opacity:.5;cursor:default}
 
 /* ---- output, log ---- */
-pre{background:rgba(0,0,0,.35);padding:16px 18px;border:1px solid var(--stroke);border-radius:var(--r-sm);
+pre{background:var(--sunk);padding:16px 18px;border:1px solid var(--stroke);border-radius:var(--r-sm);
   direction:ltr;text-align:left;font:12.5px/1.75 var(--mono);white-space:pre-wrap;
   word-break:normal;overflow-wrap:anywhere;max-height:520px;overflow:auto;margin:0}
 pre .ln-ok{color:var(--ok)}   pre .ln-warn{color:var(--warn)}
@@ -5143,7 +5175,7 @@ html:has(dialog[open]){overflow:hidden}
 @media (max-width:640px){#edit-dlg{width:calc(100vw - 32px);padding:16px}}
 dialog::backdrop{background:rgba(4,3,10,.6);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
 textarea{width:100%;min-height:50vh;resize:vertical;padding:16px;border:1px solid var(--stroke);
-  border-radius:var(--r-sm);background:rgba(0,0,0,.4);color:var(--ink);tab-size:4;direction:ltr;text-align:left;
+  border-radius:var(--r-sm);background:var(--sunk);color:var(--ink);tab-size:4;direction:ltr;text-align:left;
   font:13px/1.65 var(--mono)}
 textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent)}
 #form-card.editing .sec:first-of-type{border-color:var(--acc)}
@@ -5151,7 +5183,7 @@ textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-m
   background:rgba(24,22,42,.88);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
   border:1px solid var(--stroke-2);border-inline-start:3px solid var(--ok);
   border-radius:var(--r-sm);padding:12px 18px;font-size:14px;max-width:min(560px,92vw);
-  box-shadow:0 14px 40px rgba(0,0,0,.45);animation:fade .2s ease}
+  box-shadow:0 14px 40px var(--sunk);animation:fade .2s ease}
 .toast.bad{border-inline-start-color:var(--bad)}
 
 @media(max-width:900px){
@@ -5159,7 +5191,7 @@ textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-m
   #btn-menu{display:inline-flex}
   #btn-pin{display:none}
   nav.tabs,html.pin nav.tabs,nav.tabs:hover,nav.tabs:focus-within{width:min(270px,82vw);transform:translateX(calc(-100% - 2 * var(--gap)));
-    box-shadow:none;background:rgba(18,16,32,.92)}
+    box-shadow:none;background:var(--glass)}
   html[dir=rtl] nav.tabs{transform:translateX(calc(100% + 2 * var(--gap)))}
   html.navopen nav.tabs,html.navopen[dir=rtl] nav.tabs{transform:none;box-shadow:0 0 60px rgba(0,0,0,.7)}
   html.navopen .scrim{display:block;position:fixed;inset:0;z-index:19;background:rgba(4,3,10,.55);
@@ -5201,6 +5233,10 @@ textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-m
 .news-h .d{color:var(--mut);font-weight:400;font-size:12.5px;margin-inline-start:10px}
 .news ul{margin:4px 0 0;padding-inline-start:20px}
 .news li{margin:4px 0;line-height:1.65;color:var(--ink)}
+#btn-theme{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:99px;border:1px solid var(--stroke);
+  background:var(--glass-2);color:var(--mut);font-size:12.5px}
+#btn-theme:hover{color:var(--ink);background:var(--glass-3)}
+#btn-theme svg{width:15px;height:15px}
 </style>
 </head>
 <body>
@@ -5224,6 +5260,7 @@ textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-m
   <span class="pill"><span class="dot" id="dot"></span><span id="status" data-t="checking">checking</span></span>
   <span class="pill ltr" id="meta"></span>
   <span class="grow"></span>
+  <button type="button" id="btn-theme"></button>
   <div class="lang"><button type="button" data-lang="fa">فارسی</button><button type="button" data-lang="en">EN</button></div>
   <button class="link" id="btn-out" data-t="sign_out">Sign out</button>
 </header>
@@ -5691,6 +5728,7 @@ en: {
   ov_certs:'Certificates by days left', ov_all:'See all', ov_svc:'Services and ports', ov_log:'Last changes', ov_log_all:'Full log',
   ov_none:'No certificates yet', ov_p443:'Port 443', ov_p80:'Port 80', ov_free:'free', ov_front:'In front of Caddy',
   ov_direct:'Straight to Xray on 443', ov_found:'found on this server', ov_nf:'not installed',
+  th_auto:'Auto', th_dark:'Dark', th_light:'Light', th_auto_h:'Theme follows your system - click for dark', th_dark_h:'Dark theme - click for light', th_light_h:'Light theme - click for automatic',
   rw_tag:'will not connect', rw_note:'route does not fit its inbound',
   rw_sum:'These routes (section 2, Routes) will not connect to their x-ui inbound: {0}. Each one is marked below with what is wrong and a button that fixes it.',
   rw_this:'This route will not connect to that inbound:',
@@ -5906,6 +5944,7 @@ fa: {
   ov_certs:'گواهی‌ها به ترتیب روزهای مانده', ov_all:'همه', ov_svc:'سرویس‌ها و پورت‌ها', ov_log:'آخرین تغییرات', ov_log_all:'گزارش کامل',
   ov_none:'هنوز گواهی‌ای نیست', ov_p443:'پورت 443', ov_p80:'پورت 80', ov_free:'آزاد', ov_front:'جلوی Caddy',
   ov_direct:'مستقیم به Xray روی 443', ov_found:'روی این سرور هست', ov_nf:'نصب نیست',
+  th_auto:'خودکار', th_dark:'تیره', th_light:'روشن', th_auto_h:'تم مثل سیستم شماست - برای تیره کلیک کنید', th_dark_h:'تم تیره - برای روشن کلیک کنید', th_light_h:'تم روشن - برای خودکار کلیک کنید',
   rw_tag:'وصل نمی‌شود', rw_note:'مسیر با اینباندش جور نیست',
   rw_sum:'این مسیرها (بخش ۲، مسیرها) به اینباند x-ui خودشان وصل نمی‌شوند: {0}. پایین، زیر هر کدام نوشته شده چه چیزی جور نیست و یک دکمه برای درست کردنش هست.',
   rw_this:'این مسیر به آن اینباند وصل نمی‌شود:',
@@ -6096,7 +6135,19 @@ function t(k, ...a){
   return s;
 }
 
+// one button: auto (follows the system) -> dark -> light
+const THEME_ICON = {auto:'<path d="M12 3a9 9 0 1 0 0 18z" fill="currentColor"/><circle cx="12" cy="12" r="9"/>',
+  dark:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  light:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'};
+function themeBtn(){
+  const b = $('#btn-theme'); if (!b) return;
+  const v = document.documentElement.getAttribute('data-pick') || 'auto';
+  b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">' + THEME_ICON[v] + '</svg><span>' + esc(t('th_' + v)) + '</span>';
+  b.title = t('th_' + v + '_h');
+}
+$('#btn-theme').onclick = () => { window.scTheme && scTheme(); themeBtn(); };
 function applyLang(){
+  themeBtn();
   document.documentElement.lang = LANG;
   document.documentElement.dir = LANG === 'fa' ? 'rtl' : 'ltr';
   document.querySelectorAll('[data-t]').forEach(e => e.textContent = t(e.dataset.t));
