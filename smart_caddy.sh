@@ -4855,7 +4855,7 @@ window.scTheme=function(){var o=['auto','dark','light'],n=o[(o.indexOf(d.getAttr
 :root{
   --bg:#16181d; --glass:#1d2026; --glass-2:#24272e; --glass-3:#2d3139;
   --stroke:rgba(226,230,238,.09); --stroke-2:rgba(226,230,238,.17);
-  --ink:#eceef2; --mut:#a3a8b3; --dim:#757a86;
+  --ink:#eceef2; --mut:#b0b5bf; --dim:#959aa6;
   --acc:#8f80ff; --acc-2:#52c3ff; --acc-ink:#0b0c10; --warm:#ff9d5c;
   --ok:#5fe3a1; --warn:#ffc24d; --bad:#ff7d8c; --add:#5fe3a1; --del:#ff9aa5;
   --r:16px; --r-sm:10px;
@@ -4869,7 +4869,7 @@ window.scTheme=function(){var o=['auto','dark','light'],n=o[(o.indexOf(d.getAttr
 html[data-theme=light]{
   --bg:#f4f5f7; --glass:#ffffff; --glass-2:#f0f1f4; --glass-3:#e6e8ed;
   --stroke:rgba(20,24,33,.10); --stroke-2:rgba(20,24,33,.18);
-  --ink:#15181e; --mut:#4f5664; --dim:#7a808c;
+  --ink:#15181e; --mut:#464c58; --dim:#636976;
   --sunk:#f1f2f5; --hl:rgba(20,24,33,.06);
   --ok:#14945e; --warn:#a86b12; --bad:#cf3f4d; --add:#14945e; --del:#cf3f4d;
   color-scheme:light;
@@ -4991,7 +4991,7 @@ html[lang=fa] .card h3{letter-spacing:0}
 .tile{padding:18px 20px;position:relative;overflow:hidden}
 .tile span{display:block;font-size:12.5px;color:var(--mut)}
 .tile b{display:block;font-size:32px;line-height:1.15;margin-top:6px;font-weight:600;font-variant-numeric:tabular-nums}
-.tile small{display:block;font-size:12px;color:var(--dim);margin-top:4px}
+.tile small{display:block;font-size:12.5px;color:var(--mut);margin-top:4px}
 .tile.ok{--tc:var(--ok)}
 .tile.warn{--tc:var(--warn)} .tile.warn b{color:var(--warn)}
 .tile.blue{--tc:var(--acc-2)}
@@ -5195,7 +5195,7 @@ details.blk summary::-webkit-details-marker{display:none}
 details.blk summary .grow{flex:1;min-width:0;overflow-wrap:anywhere}
 details.blk pre{margin-top:10px;max-height:360px}
 details.blk h4{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin:14px 0 6px}
-.log{max-height:max(420px,calc(100vh - 300px));overflow:auto;padding-inline-end:8px}
+.log{max-height:max(420px,calc(100vh - 300px));overflow:auto;scrollbar-gutter:stable;padding-inline:4px 22px}
 #out{max-height:max(420px,calc(100vh - 340px))}
 .when{font-size:12.5px;color:var(--mut);white-space:nowrap;font-variant-numeric:tabular-nums}
 .cmd{font:12.5px/1.5 var(--mono);direction:ltr;unicode-bidi:isolate}
