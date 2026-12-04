@@ -4616,8 +4616,8 @@ LOGIN_PAGE = r"""<!doctype html>
 @font-face{font-family:"Flags";font-display:swap;unicode-range:U+1F1E6-1F1FF,U+1F3F4,U+E0062-E007F;
   src:url("https://cdn.jsdelivr.net/npm/country-flag-emoji-polyfill@0.1.8/dist/TwemojiCountryFlags.woff2") format("woff2")}
 :root{
-  --bg:#07060d; --card:rgba(255,255,255,.06); --ink:#f4f3fa; --mut:#a9a6bd; --line:rgba(255,255,255,.12);
-  --acc:#8f80ff; --acc-2:#52c3ff; --bad:#ff7d8c; color-scheme:dark;
+  --bg:#0c0d10; --card:#131519; --ink:#eceef2; --mut:#a3a8b3; --line:rgba(226,230,238,.1);
+  --acc:#8f80ff; --acc-2:#52c3ff; --acc-ink:#0b0c10; --bad:#ff7d8c; color-scheme:dark;
 }
 *{box-sizing:border-box}
 html{background:var(--bg)}
@@ -4625,40 +4625,29 @@ body{background:transparent}
 body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px 16px;color:var(--ink);overflow:hidden;
   font:15px/1.6 Flags,Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 html[lang=fa] body{font-family:Flags,Vazirmatn,Inter,"Segoe UI",Tahoma,sans-serif}
-.bg{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;
-  background:radial-gradient(900px 600px at 50% -10%,#1a1440 0%,transparent 60%),var(--bg)}
-.bg i{position:absolute;border-radius:50%;filter:blur(90px);opacity:.55;mix-blend-mode:screen}
-.bg i:nth-child(1){width:42vmax;height:42vmax;left:-10vmax;top:10vh;background:var(--acc);animation:d1 24s ease-in-out infinite alternate}
-.bg i:nth-child(2){width:34vmax;height:34vmax;right:-8vmax;top:-8vh;background:#1f8bff;animation:d2 28s ease-in-out infinite alternate}
-.bg i:nth-child(3){width:26vmax;height:26vmax;left:40vw;bottom:-12vmax;background:#ff7a3d;opacity:.32;animation:d1 32s ease-in-out infinite alternate-reverse}
-@keyframes d1{to{transform:translate(16vw,10vh) scale(1.15)}}
-@keyframes d2{to{transform:translate(-12vw,18vh) scale(.9)}}
-@media (prefers-reduced-motion:reduce){.bg i{animation:none}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:34px 30px;width:100%;max-width:400px;
-  -webkit-backdrop-filter:saturate(160%) blur(22px);backdrop-filter:saturate(160%) blur(22px);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 30px 70px -20px rgba(0,0,0,.7)}
+.bg{position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--bg)}
+.bg i{display:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:32px 28px;width:100%;max-width:400px}
 .mark{display:flex;align-items:center;gap:12px;margin-bottom:26px}
-.logo{width:42px;height:42px;border-radius:12px;flex:none;display:grid;place-items:center;
-  background:linear-gradient(135deg,var(--acc),var(--acc-2));box-shadow:0 8px 24px -6px color-mix(in srgb,var(--acc) 70%,transparent)}
+.logo{width:42px;height:42px;border-radius:10px;flex:none;display:grid;place-items:center;background:var(--acc);color:var(--acc-ink)}
 .mark .grow{flex:1;min-width:0}
-h1{font-size:19px;margin:0;font-weight:700;letter-spacing:-.01em}
+h1{font-size:19px;margin:0;font-weight:600}
 .host{font-size:12.5px;color:var(--mut);margin-top:1px;direction:ltr;text-align:start;overflow-wrap:anywhere}
 label{display:block;font-size:13px;font-weight:500;margin:0 0 7px}
 input{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;
   background:rgba(0,0,0,.3);color:var(--ink);font:inherit;font-size:14.5px;margin-bottom:16px}
 input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent)}
 button{width:100%;font:inherit;font-size:15px;font-weight:600;padding:12px;border-radius:12px;border:0;
-  background:linear-gradient(135deg,var(--acc),var(--acc-2));color:#fff;cursor:pointer;
-  box-shadow:0 12px 28px -10px color-mix(in srgb,var(--acc) 85%,transparent)}
-button:hover{filter:brightness(1.1)}
+  background:var(--acc);color:var(--acc-ink);cursor:pointer}
+button:hover{filter:brightness(1.08)}
 button:disabled{opacity:.55;cursor:default}
 .lang{display:inline-flex;padding:3px;border-radius:99px;background:rgba(255,255,255,.08);border:1px solid var(--line)}
 .lang button{width:auto;border-radius:99px;background:transparent;color:var(--mut);box-shadow:none;
   font-size:12px;font-weight:500;padding:4px 10px}
 .lang button.on{background:var(--ink);color:#0b0a14;font-weight:600}
 .srv{display:flex;align-items:center;justify-content:center;gap:9px;padding:10px 14px;margin:-8px 0 22px;border-radius:14px;
-  font-weight:600;font-size:15px;background:color-mix(in srgb,var(--acc) 18%,transparent);
-  border:1px solid color-mix(in srgb,var(--acc) 50%,transparent);overflow-wrap:anywhere}
+  font-weight:600;font-size:15px;background:color-mix(in srgb,var(--acc) 12%,transparent);
+  border:1px solid color-mix(in srgb,var(--acc) 40%,transparent);overflow-wrap:anywhere}
 .srv .ic{font-size:19px;line-height:1}
 .err{font-size:13px;color:var(--bad);margin:0 0 14px;min-height:1.2em}
 .foot{font-size:12px;color:var(--mut);margin:20px 0 0;text-align:center}
@@ -4934,11 +4923,33 @@ html[lang=fa] .card h3{letter-spacing:0}
 .tile.warn{--tc:var(--warn)} .tile.warn b{color:var(--warn)}
 .tile.blue{--tc:var(--acc-2)}
 
+.ov{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;margin-top:16px}
+.ov .card{margin-top:0}
+.ov-log{grid-column:1/-1}
+.ovr{display:grid;grid-template-columns:minmax(0,1fr) minmax(80px,1.1fr) auto;gap:14px;align-items:center;padding:9px 0;border-top:1px solid var(--stroke);font-size:13.5px}
+.ovr:first-child{border-top:0;padding-top:0}
+.ovr .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ovr .v{color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:end}
+.bar{height:6px;border-radius:3px;background:var(--glass-3);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px;background:var(--mut)}
+.bar i.warn{background:var(--warn)} .bar i.bad{background:var(--bad)}
+.svc{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--stroke);font-size:13.5px}
+.svc:first-child{border-top:0;padding-top:0}
+.svc .k{color:var(--mut);flex:1;min-width:0}
+.svc .val{text-align:end;overflow-wrap:anywhere}
+.lgr{display:grid;grid-template-columns:auto minmax(110px,auto) minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--stroke);font-size:13.5px}
+.lgr:first-child{border-top:0;padding-top:0}
+.lgr .when{color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lgr .what{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lgr .what .ltr{color:var(--mut)}
+.ov .empty{color:var(--dim);font-size:13.5px}
+@media(max-width:900px){.ov{grid-template-columns:1fr}.lgr{grid-template-columns:auto minmax(0,1fr)}.lgr .when,.lgr .tag{display:none}}
 .quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;margin-top:16px}
 .qa{display:flex;gap:14px;align-items:flex-start;padding:18px;text-align:start;cursor:pointer;
   font:inherit;color:inherit;width:100%;transition:background-color .15s,border-color .15s}
 .qa:hover{background:var(--glass-2);border-color:var(--stroke-2)}
-.qa .ic{width:38px;height:38px;border-radius:11px;flex:none;display:grid;place-items:center;background:var(--glass-3)}
+.qa .ic{width:38px;height:38px;border-radius:10px;flex:none;display:grid;place-items:center;background:var(--glass-3);color:var(--mut)}
+.qa .ic svg{stroke:currentColor}
 .qa .ic svg{width:19px;height:19px}
 .qa b{display:block;font-size:15px;margin-bottom:3px}
 .qa span{display:block;font-size:13px;color:var(--mut);line-height:1.5}
@@ -5271,15 +5282,23 @@ textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-m
     <p id="ports-text" style="margin:0;font-size:14px;line-height:1.75;color:var(--mut)"></p>
   </div>
 
+  <div class="ov">
+    <div class="card glass ov-certs"><div class="h2row"><h3 data-t="ov_certs">Certificates by days left</h3><span class="grow"></span>
+      <button type="button" class="link go" data-goto="certs" data-t="ov_all">See all</button></div><div id="ov-certs"></div></div>
+    <div class="card glass"><div class="h2row"><h3 data-t="ov_svc">Services and ports</h3></div><div id="ov-svc"></div></div>
+    <div class="card glass ov-log"><div class="h2row"><h3 data-t="ov_log">Last changes</h3><span class="grow"></span>
+      <button type="button" class="link go" data-goto="log" data-t="ov_log_all">Full log</button></div><div id="ov-log"></div></div>
+  </div>
+
   <div class="quick">
     <button type="button" class="qa glass" data-goto="add">
-      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
+      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
       <span><b data-t="qa_add">Add a site</b><span data-t="qa_add_d"></span></span></button>
     <button type="button" class="qa glass" data-goto="guide">
-      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="var(--acc-2)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 12 3.5 3.5 0 0 0 6 19z"/></svg></span>
+      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 12 3.5 3.5 0 0 0 6 19z"/></svg></span>
       <span><b data-t="qa_cdn">Hide a config behind Cloudflare</b><span data-t="qa_cdn_d"></span></span></button>
     <button type="button" class="qa glass" id="qa-doctor">
-      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="var(--warm)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span>
+      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span>
       <span><b data-t="qa_doctor">Run a full check</b><span data-t="qa_doctor_d"></span></span></button>
   </div>
 </section>
@@ -5669,6 +5688,9 @@ en: {
   sni_fb_h:'The SNI router sends :443 for this name to Xray ({0}). What Xray does not take itself (a browser) falls back to Caddy on 127.0.0.1:{1}, so the backend above still answers.',
   sni_nofb_h:'The SNI router sends :443 for this name to Xray ({0}) and that inbound cannot fall back to Caddy (only VLESS / Trojan over TCP + TLS can) - only Xray clients get through.',
   tag_path:'path', tag_behind_xray:'behind Xray', tag_unbuffered:'unbuffered', tag_insecure:'insecure upstream',
+  ov_certs:'Certificates by days left', ov_all:'See all', ov_svc:'Services and ports', ov_log:'Last changes', ov_log_all:'Full log',
+  ov_none:'No certificates yet', ov_p443:'Port 443', ov_p80:'Port 80', ov_free:'free', ov_front:'In front of Caddy',
+  ov_direct:'Straight to Xray on 443', ov_found:'found on this server', ov_nf:'not installed',
   rw_tag:'will not connect', rw_note:'route does not fit its inbound',
   rw_sum:'These routes (section 2, Routes) will not connect to their x-ui inbound: {0}. Each one is marked below with what is wrong and a button that fixes it.',
   rw_this:'This route will not connect to that inbound:',
@@ -5881,6 +5903,9 @@ fa: {
   sni_fb_h:'مسیریاب SNI ترافیک :443 این نام را به Xray ({0}) می‌دهد. هرچه Xray خودش برندارد (مثلاً مرورگر) از راه fallback به Caddy روی 127.0.0.1:{1} برمی‌گردد، پس همین بک‌اند جواب می‌دهد.',
   sni_nofb_h:'مسیریاب SNI ترافیک :443 این نام را به Xray ({0}) می‌دهد و آن اینباند نمی‌تواند به Caddy برگرداند (فقط VLESS / Trojan روی TCP + TLS می‌تواند) - فقط کلاینت‌های Xray وصل می‌شوند.',
   tag_path:'مسیر', tag_behind_xray:'پشت Xray', tag_unbuffered:'بدون بافر', tag_insecure:'بک‌اند بدون بررسی گواهی',
+  ov_certs:'گواهی‌ها به ترتیب روزهای مانده', ov_all:'همه', ov_svc:'سرویس‌ها و پورت‌ها', ov_log:'آخرین تغییرات', ov_log_all:'گزارش کامل',
+  ov_none:'هنوز گواهی‌ای نیست', ov_p443:'پورت 443', ov_p80:'پورت 80', ov_free:'آزاد', ov_front:'جلوی Caddy',
+  ov_direct:'مستقیم به Xray روی 443', ov_found:'روی این سرور هست', ov_nf:'نصب نیست',
   rw_tag:'وصل نمی‌شود', rw_note:'مسیر با اینباندش جور نیست',
   rw_sum:'این مسیرها (بخش ۲، مسیرها) به اینباند x-ui خودشان وصل نمی‌شوند: {0}. پایین، زیر هر کدام نوشته شده چه چیزی جور نیست و یک دکمه برای درست کردنش هست.',
   rw_this:'این مسیر به آن اینباند وصل نمی‌شود:',
@@ -6488,6 +6513,49 @@ function renderTiles(d){
   $('#t-exp-tile').className = 'tile glass' + (expiring ? ' warn' : '');
   $('#t-cf').textContent = unmanaged;
   $('#t-cf-tile').className = 'tile glass' + (unmanaged ? ' warn' : '');
+  renderOverview(d);
+}
+
+// the dashboard: what needs attention first, from data the page already has
+function renderOverview(d){
+  const now = Date.now();
+  const certs = d.sites.filter(s => s.expires && !isNaN(Date.parse(s.expires)))
+    .map(s => ({s, days: Math.floor((Date.parse(s.expires) - now) / 864e5)}))
+    .sort((a, b) => a.days - b.days).slice(0, 6);
+  $('#ov-certs').innerHTML = certs.length ? certs.map(c => {
+    const cls = c.days < 7 ? 'bad' : c.days < 21 ? 'warn' : '';
+    const w = Math.max(3, Math.min(100, Math.round(c.days / 90 * 100)));
+    return '<div class="ovr"><span class="nm ltr" title="' + esc(c.s.expires) + '">' + esc(c.s.domain) + '</span>'
+         + '<span class="bar"><i class="' + cls + '" style="width:' + w + '%"></i></span>'
+         + '<span class="v">' + bd(t('days_left', c.days)) + '</span></div>';
+  }).join('') : '<div class="empty">' + esc(t('ov_none')) + '</div>';
+
+  const p = d.ports || {};
+  const own = x => x ? '<span class="ltr">' + esc(x) + '</span>' : esc(t('ov_free'));
+  const rows = [
+    [d.caddy_running ? 'up' : 'down', 'Caddy', esc(t(d.caddy_running ? 'caddy_running' : 'caddy_down'))],
+    [p['443'] ? 'up' : '', t('ov_p443'), own(p['443'])],
+    [p['80'] ? 'up' : '', t('ov_p80'), own(p['80'])]
+  ];
+  if (d.front) rows.push(['up', t('ov_front'), '<span class="ltr">' + esc(d.front.name) + ' → 127.0.0.1:' + esc(d.front.port) + '</span>']);
+  if ((d.direct || []).length) rows.push(['up', t('ov_direct'), esc(String(d.direct.length))]);
+  rows.push([d.xui ? 'up' : '', 'x-ui', esc(t(d.xui ? 'ov_found' : 'ov_nf'))]);
+  $('#ov-svc').innerHTML = rows.map(r => '<div class="svc"><span class="dot ' + r[0] + '"></span><span class="k">' + bd(r[1])
+    + '</span><span class="val">' + r[2] + '</span></div>').join('');
+  renderOvLog();
+}
+function renderOvLog(){
+  const box = $('#ov-log');
+  if (!box) return;
+  if (!LOG || !LOG.length){ box.innerHTML = '<div class="empty">' + esc(t('log_empty')) + '</div>'; return; }
+  const fmt = new Intl.DateTimeFormat(LANG === 'fa' ? 'fa-IR' : 'en-GB', {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'});
+  box.innerHTML = LOG.slice(0, 5).map(e => {
+    const tgt = actTarget(e.cmd);
+    return '<div class="lgr"><span class="dot ' + (e.ok ? 'up' : 'down') + '"></span>'
+         + '<span class="when">' + esc(fmt.format(new Date(e.ts * 1000))) + '</span>'
+         + '<span class="what"><b>' + esc(actLabel(e.cmd)) + '</b>' + (tgt ? ' <span class="ltr">' + esc(tgt) + '</span>' : '') + '</span>'
+         + '<span class="tag">' + esc(t(e.src === 'panel' ? 'src_panel' : 'src_cli')) + '</span></div>';
+  }).join('');
 }
 
 function renderCaddyfile(blocks){
@@ -7394,6 +7462,7 @@ async function loadLog(){
   if (!r || !r.log) return;
   LOG = r.log;
   renderLog(LOG);
+  renderOvLog();
 }
 
 function renderLog(list){
