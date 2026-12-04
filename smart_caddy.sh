@@ -4291,6 +4291,7 @@ class Handler(BaseHTTPRequestHandler):
                 "brand": load_brand(),
                 "cloudflare": cf_state(),
                 "xui": os.path.isfile(XUI_DB),
+                "xui_ports": {str(k): v for k, v in xui_inbound_ports().items() if k},
             })
         if path == "/api/reality":
             return self.send_json(reality_state())
@@ -5025,6 +5026,15 @@ select:disabled{opacity:.45;cursor:default}
   border:1px solid var(--stroke);background:rgba(0,0,0,.12)}
 .route .r-kind{grid-column:1/-1}
 .route .r-help{grid-column:1/-1;margin:0}
+.route .r-warn{grid-column:1/-1;font-size:12.5px;line-height:1.7}
+.route .r-warn .sline{margin-top:0}
+.route.bad{border-color:rgba(255,194,77,.55);background:rgba(255,194,77,.05)}
+.rw-head{color:var(--warn);font-weight:600;margin-top:6px}
+.rw-item{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:6px;color:var(--ink)}
+.rw-item .tag{flex:none}
+.rw-item .msg{flex:1 1 320px;min-width:0}
+button.rw-fix{flex:none;padding:5px 12px;font-size:12.5px;border-color:rgba(255,194,77,.45);color:var(--warn)}
+#rw-sum button.link{padding:2px 6px;color:var(--warn);font-family:var(--mono,ui-monospace,monospace)}
 .pills{display:flex;flex-wrap:wrap;gap:8px}
 .pills label{display:inline-flex;align-items:center;gap:8px;margin:0;cursor:pointer;padding:9px 14px;
   border-radius:999px;border:1px solid var(--stroke);background:rgba(0,0,0,.18);font-size:13.5px;
@@ -5118,7 +5128,8 @@ table.cmp td.yes{color:var(--ok);font-weight:600} table.cmp td.no{color:var(--ba
 dialog{border:1px solid var(--stroke-2);border-radius:var(--r);color:var(--ink);padding:22px;width:min(1000px,94vw);
   background:rgba(20,18,36,.82);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
   box-shadow:0 30px 80px rgba(0,0,0,.6)}
-#edit-dlg{width:min(1360px,calc(100vw - 2*max(50px,3vw)));max-width:none;max-height:calc(100vh - 32px)}
+#edit-dlg{width:min(1680px,calc(100vw - 2*max(28px,2vw)));max-width:none;max-height:calc(100vh - 32px);overscroll-behavior:contain}
+html:has(dialog[open]){overflow:hidden}
 @media (max-width:640px){#edit-dlg{width:calc(100vw - 32px);padding:16px}}
 dialog::backdrop{background:rgba(4,3,10,.6);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
 textarea{width:100%;min-height:50vh;resize:vertical;padding:16px;border:1px solid var(--stroke);
@@ -5307,6 +5318,7 @@ textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-m
   <form id="add" autocomplete="off">
     <div class="note" id="edit-note" hidden></div>
     <div class="note info" id="sni-note" hidden></div>
+    <div class="note warn" id="rw-sum" hidden></div>
     <div class="note" id="drop-note" hidden><span id="drop-text"></span>
       <button type="button" class="link" id="drop-raw" data-t="open_code">Edit as code</button></div>
 
@@ -5657,6 +5669,12 @@ en: {
   sni_nofb_h:'The SNI router sends :443 for this name to Xray ({0}) and that inbound cannot fall back to Caddy (only VLESS / Trojan over TCP + TLS can) - only Xray clients get through.',
   tag_path:'path', tag_behind_xray:'behind Xray', tag_unbuffered:'unbuffered', tag_insecure:'insecure upstream',
   rw_tag:'will not connect', rw_note:'route does not fit its inbound',
+  rw_sum:'These routes (section 2, Routes) will not connect to their x-ui inbound: {0}. Each one is marked below with what is wrong and a button that fixes it.',
+  rw_this:'This route will not connect to that inbound:',
+  rw_fix_tls_plain:'Fix: https:// + tick Admin panel', rw_fix_plain_https:'Fix: remove https://',
+  rw_fix_verify:'Fix: tick Admin panel', rw_fix_need_h2c:'Fix: type XHTTP / gRPC',
+  rw_fix_no_h2c:'Fix: type WebSocket / HTTPUpgrade', rw_fix_path:'Fix: use the path {0}',
+  rw_fixed:'Changed in the form - press Save to apply.',
   rw_tls_plain:'The x-ui inbound has TLS, but Caddy talks plain HTTP to it (it answers 400). Either write the backend as https://{0} and tick "Admin panel" (= insecure upstream), or set Security to none in the inbound and give the links TLS in x-ui (External Proxy: Force TLS + SNI = this domain).',
   rw_plain_https:'The backend is https:// but the x-ui inbound has no TLS (the handshake fails, 502). Write it without https:// ({0}).',
   rw_verify:'The inbound has its own TLS: tick "Admin panel" (= insecure upstream), or Caddy rejects its certificate (502).',
@@ -5863,6 +5881,12 @@ fa: {
   sni_nofb_h:'مسیریاب SNI ترافیک :443 این نام را به Xray ({0}) می‌دهد و آن اینباند نمی‌تواند به Caddy برگرداند (فقط VLESS / Trojan روی TCP + TLS می‌تواند) - فقط کلاینت‌های Xray وصل می‌شوند.',
   tag_path:'مسیر', tag_behind_xray:'پشت Xray', tag_unbuffered:'بدون بافر', tag_insecure:'بک‌اند بدون بررسی گواهی',
   rw_tag:'وصل نمی‌شود', rw_note:'مسیر با اینباندش جور نیست',
+  rw_sum:'این مسیرها (بخش ۲، مسیرها) به اینباند x-ui خودشان وصل نمی‌شوند: {0}. پایین، زیر هر کدام نوشته شده چه چیزی جور نیست و یک دکمه برای درست کردنش هست.',
+  rw_this:'این مسیر به آن اینباند وصل نمی‌شود:',
+  rw_fix_tls_plain:'درست کن: <bdi dir=ltr>https://</bdi> + تیک پنل مدیریتی', rw_fix_plain_https:'درست کن: <bdi dir=ltr>https://</bdi> را بردار',
+  rw_fix_verify:'درست کن: تیک پنل مدیریتی', rw_fix_need_h2c:'درست کن: نوع XHTTP / gRPC',
+  rw_fix_no_h2c:'درست کن: نوع WebSocket / HTTPUpgrade', rw_fix_path:'درست کن: مسیر {0}',
+  rw_fixed:'در فرم عوض شد - برای اعمال، ذخیره را بزنید.',
   rw_tls_plain:'اینباند x-ui روی TLS است، ولی Caddy با HTTP ساده به آن وصل می‌شود (جواب 400). یا بک‌اند را https://{0} بنویسید و تیک «پنل مدیریتی» (= بک‌اند بدون بررسی گواهی) را بزنید، یا Security اینباند را none کنید و TLS لینک‌ها را در x-ui بدهید (External Proxy: Force TLS و SNI = همین دامنه).',
   rw_plain_https:'بک‌اند https:// است ولی اینباند x-ui TLS ندارد (اتصال TLS شکست می‌خورد، 502). آن را بدون https:// بنویسید ({0}).',
   rw_verify:'اینباند TLS خودش را دارد: تیک «پنل مدیریتی» (= بک‌اند بدون بررسی گواهی) را بزنید، وگرنه Caddy گواهی آن را رد می‌کند (502).',
@@ -6750,33 +6774,107 @@ function addRouteRow(path, target, kind){
                 + '<button type="button" class="link" aria-label="remove">✕</button>'
                 + '<div class="r-kind pills sm">'
                 + ROUTE_KINDS.map(k => '<label><input type="radio" name="rk' + n + '" value="' + k + '"><span></span></label>').join('')
-                + '</div><div class="hint r-help"></div>';
+                + '</div><div class="hint r-help"></div><div class="r-warn" hidden></div>';
   row.querySelector('.r-path').value = path || '';
   row.querySelector('.r-target').value = target;
   row.querySelector('.r-kind input[value="' + kind + '"]').checked = true;
-  row.querySelectorAll('.r-kind input').forEach(i => i.onchange = () => routeTexts(row));
-  row.querySelector('.r-path').onblur = e => { e.target.value = normPath(e.target.value); };
+  row.querySelectorAll('.r-kind input').forEach(i => i.onchange = () => { routeTexts(row); routeCheck(row); });
+  row.querySelector('.r-path').onblur = e => { e.target.value = normPath(e.target.value); routeCheck(row); };
+  row.querySelectorAll('.r-path, .r-target').forEach(i => i.oninput = () => routeCheck(row));
   routeTexts(row);
-  row.querySelector('button').onclick = () => { row.remove(); syncRoutes(); };
+  row.querySelector('button').onclick = () => { row.remove(); syncRoutes(); rwSummary(); };
   $('#routes').appendChild(row);
   syncRoutes();
+  routeCheck(row);
   return row;
 }
 $('#btn-route').onclick = () =>
   addRouteRow('', '', siteKind() === 'inbound' ? 'ws' : 'web').querySelector('.r-path').focus();
 
-function readRoutes(){
-  return [...document.querySelectorAll('#routes .route')].map(r => {
-    const kind = routeKind(r);
-    let target = r.querySelector('.r-target').value.trim();
-    if (kind === 'h2c' && target){
-      target = target.replace(/^[a-z0-9]+:\/\//i, '');
-      if (/^\d+$/.test(target)) target = '127.0.0.1:' + target;
-      target = 'h2c://' + target;
-    }
-    return {path: normPath(r.querySelector('.r-path').value), target, kind};
-  }).filter(r => r.path || r.target);
+function rowRoute(r){
+  const kind = routeKind(r);
+  let target = r.querySelector('.r-target').value.trim();
+  if (kind === 'h2c' && target){
+    target = target.replace(/^[a-z0-9]+:\/\//i, '');
+    if (/^\d+$/.test(target)) target = '127.0.0.1:' + target;
+    target = 'h2c://' + target;
+  }
+  return {path: normPath(r.querySelector('.r-path').value), target, kind};
 }
+function readRoutes(){
+  return [...document.querySelectorAll('#routes .route')].map(rowRoute).filter(r => r.path || r.target);
+}
+
+// ---------------------------------------------------------------- route <-> x-ui inbound
+// Same rules as route_problems() on the server: a route whose backend is the
+// local port of an x-ui inbound must speak what that inbound speaks.
+function routeInbound(target){
+  const m = /^(?:(?:https?|h2c):\/\/)?(?:127\.0\.0\.1|localhost|\[::1\])?:?(\d{1,5})\/?$/.exec(target || '');
+  return (m && STATE && STATE.xui_ports && STATE.xui_ports[m[1]]) || null;
+}
+function routeProblems(target, path, insecure, ib){
+  const https = target.startsWith('https://'), h2c = target.startsWith('h2c://'), w = [];
+  if (ib.sec === 'reality') return ['rw_reality'];
+  if (ib.sec === 'tls' && !https) w.push('rw_tls_plain');
+  else if (https && ib.sec !== 'tls') w.push('rw_plain_https');
+  else if (https && !insecure) w.push('rw_verify');
+  const grpcLike = ['xhttp', 'splithttp', 'grpc'].includes(ib.net);
+  if (grpcLike && !h2c && ib.sec !== 'tls') w.push('rw_need_h2c');
+  else if (h2c && ['ws', 'httpupgrade'].includes(ib.net)) w.push('rw_no_h2c');
+  const ip = (ib.path || '').split('?')[0], rp = (path || '').replace(/\*+$/, '').replace(/\/+$/, '');
+  if (ip && rp && ib.net !== 'grpc' && !ip.startsWith(rp)) w.push('rw_path');
+  return w;
+}
+function routeCheck(row){
+  const box = row.querySelector('.r-warn');
+  const r = rowRoute(row);
+  const ib = routeInbound(r.target);
+  const warn = ib ? routeProblems(r.target, r.path, $('#f-panel').checked, ib) : [];
+  row.classList.toggle('bad', warn.length > 0);
+  box.hidden = !ib;
+  if (!ib){ box.innerHTML = ''; rwSummary(); return; }
+  const what = '#' + ib.id + (ib.remark ? ' ' + ib.remark : '') + ' · ' + ib.net + ' · ' + ib.sec
+             + (ib.path ? ' · ' + ib.path : '');
+  let h = '<div class="sline">' + t('sni_ib', '<bdi dir="ltr">' + esc(what) + '</bdi>') + '</div>';
+  if (warn.length) h += '<div class="rw-head">' + esc(t('rw_this')) + '</div>';
+  const ipath = normPath((ib.path || '').split('?')[0]);
+  for (const w of warn){
+    h += '<div class="rw-item"><span class="tag warn">' + esc(t('rw_tag')) + '</span><span class="msg">'
+       + esc(t(w, r.target.replace(/^\w+:\/\//, ''), ib.path || '-', r.path)) + '</span>'
+       + (w === 'rw_reality' ? '' : '<button type="button" class="rw-fix" data-w="' + w + '">'
+       + t('rw_fix_' + w.slice(3), '<bdi dir="ltr">' + esc(ipath) + '</bdi>') + '</button>') + '</div>';
+  }
+  box.innerHTML = h;
+  box.querySelectorAll('.rw-fix').forEach(b => b.onclick = () => routeFix(row, b.dataset.w, ib));
+  rwSummary();
+}
+function routeCheckAll(){ document.querySelectorAll('#routes .route').forEach(routeCheck); rwSummary(); }
+function routeFix(row, w, ib){
+  const tg = row.querySelector('.r-target');
+  const port = (/(\d{1,5})\/?$/.exec(rowRoute(row).target) || [])[1] || '';
+  const kind = k => { row.querySelector('.r-kind input[value="' + k + '"]').checked = true; routeTexts(row); };
+  if (w === 'rw_tls_plain'){ if (routeKind(row) === 'h2c') kind('web'); tg.value = 'https://127.0.0.1:' + port; $('#f-panel').checked = true; }
+  else if (w === 'rw_plain_https') tg.value = tg.value.trim().replace(/^https:\/\//i, '');
+  else if (w === 'rw_verify') $('#f-panel').checked = true;
+  else if (w === 'rw_need_h2c'){ kind('h2c'); tg.value = port; }
+  else if (w === 'rw_no_h2c'){ kind('ws'); tg.value = port; }
+  else if (w === 'rw_path') row.querySelector('.r-path').value = normPath((ib.path || '').split('?')[0]);
+  routeCheckAll();
+  toast(t('rw_fixed'));
+}
+// the note at the top of the form names the routes that will not connect
+function rwSummary(){
+  const bad = [...document.querySelectorAll('#routes .route.bad')];
+  const box = $('#rw-sum');
+  if (!box) return;
+  box.hidden = !bad.length;
+  if (!bad.length){ box.innerHTML = ''; return; }
+  box.innerHTML = t('rw_sum', bad.map((r, i) => '<button type="button" class="link" dir="ltr" data-i="' + i + '">'
+    + esc(rowRoute(r).path || '/') + '</button>').join(' '));
+  box.querySelectorAll('button').forEach(b => b.onclick = () =>
+    bad[+b.dataset.i].scrollIntoView({block: 'center', behavior: 'smooth'}));
+}
+$('#f-panel').addEventListener('change', routeCheckAll);
 
 // ---------------------------------------------------------------- what is it
 // Only shapes the form (guide, ticks, examples); nothing of it is saved.
@@ -7053,6 +7151,7 @@ function startEdit(s){
   $('#routes').innerHTML = '';
   for (const r of s.routes) addRouteRow(r.path, r.target, r.kind);
   syncRoutes();
+  routeCheckAll();
   $('#f-extra').value = s.extra || '';
   $('#sec-extra').open = !!s.extra;
   syncExtra();
@@ -7081,6 +7180,7 @@ function stopEdit(){
   $('#add').reset();
   $('#routes').innerHTML = '';
   syncRoutes();
+  rwSummary();
   $('#f-xray').checked = false;
   $('#f-cert').value = 'caddy';
   syncCert();
