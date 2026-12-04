@@ -55,6 +55,7 @@ html[lang=fa] .hbtn.lang{font-family:var(--sans)}
 .hero{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:56px;align-items:center;
   min-height:min(880px,calc(100vh - 64px));padding-block:64px}
 .status{display:inline-flex;align-items:center;gap:10px;font-family:var(--mono);font-size:13px;color:var(--mut);margin-bottom:24px}
+html[lang=fa] .status{font-family:var(--fa)}
 .status a{color:var(--mut)}
 h1{font-size:clamp(34px,3.9vw,56px);line-height:1.1;font-weight:600;letter-spacing:-.02em;margin:0 0 20px;max-width:16ch;text-wrap:balance}
 html[lang=fa] h1{letter-spacing:0;line-height:1.35;max-width:18ch}
@@ -706,6 +707,8 @@ var $ = function(id){ return document.getElementById(id); };
 function esc(s){ return String(s).replace(/[&<>"']/g, function(c){
   return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
 function fmt(s, a){ return String(s).replace("{0}", a); }
+// Latin words and numbers isolated, so a Persian sentence keeps its order
+function bd(s){ return String(s).split(/([A-Za-z0-9][A-Za-z0-9.:\/_+#-]*)/).map(function(p, i){ return i % 2 ? '<bdi dir="ltr">' + esc(p) + '</bdi>' : esc(p); }).join(''); }
 function ltr(s){ return '<bdi dir="ltr">' + esc(s) + '</bdi>'; }
 
 // the hero moment: the panel's Sites tab with made-up example data
@@ -716,33 +719,33 @@ function preview(){
   var rail = ["home","globe","plus","lock","log","gear"];
   for (var i = 0; i < rail.length; i++)
     h += '<span' + (i === 1 ? ' class="on"' : '') + ' title="' + esc(v.tabs[i]) + '">' + ic(rail[i]) + '</span>';
-  h += '</div><div class="pane"><div class="pane-h"><b>' + esc(v.title) + '</b><span class="n">' + esc(v.n) + '</span><span class="add">' + esc(v.add) + '</span></div>';
+  h += '</div><div class="pane"><div class="pane-h"><b>' + esc(v.title) + '</b><span class="n">' + bd(v.n) + '</span><span class="add">' + esc(v.add) + '</span></div>';
 
   // 1. x-ui panel
-  h += '<div class="row"><div><div class="sname">' + esc(v.names[0]) + '</div><div class="dom">panel.example.com</div>'
-     + '<div class="tags"><span class="tg ok">' + esc(fmt(v.ssl, 87)) + '</span><span class="tg">' + esc(v.admin) + '</span></div></div>'
+  h += '<div class="row"><div><div class="sname">' + bd(v.names[0]) + '</div><div class="dom">panel.example.com</div>'
+     + '<div class="tags"><span class="tg ok">' + bd(fmt(v.ssl, 87)) + '</span><span class="tg">' + bd(v.admin) + '</span></div></div>'
      + '<div class="be"><div class="t">https://127.0.0.1:2053</div>'
      + '<div class="rt"><span>/sub/*</span><span class="ar">→</span><span>127.0.0.1:2096</span></div></div></div>';
   // 2. CDN with two x-ui routes
   h += '<div class="row hide-m"><div><div class="sname">' + esc(v.names[1]) + '</div><div class="dom">cdn.example.com</div>'
-     + '<div class="tags"><span class="tg ok">' + esc(fmt(v.ssl, 62)) + '</span><span class="tg">' + esc(v.unbuf) + '</span></div></div>'
+     + '<div class="tags"><span class="tg ok">' + bd(fmt(v.ssl, 62)) + '</span><span class="tg">' + bd(v.unbuf) + '</span></div></div>'
      + '<div class="be"><div class="t">redirect:https://example.org</div>'
      + '<div class="rt"><span>/ws-k8Jq*</span><span class="ar">→</span><span>127.0.0.1:3305</span></div>'
-     + '<div class="ibl">' + esc(v.ib) + ' ' + ltr("#5 · ws · none") + '</div>'
+     + '<div class="ibl">' + bd(v.ib) + ' ' + ltr("#5 · ws · none") + '</div>'
      + '<div class="rt"><span>/xh-Vt2x*</span><span class="ar">→</span><span>h2c://127.0.0.1:3103</span><span class="k">XHTTP / gRPC</span></div>'
-     + '<div class="ibl">' + esc(v.ib) + ' ' + ltr("#6 · xhttp · none") + '</div></div></div>';
+     + '<div class="ibl">' + bd(v.ib) + ' ' + ltr("#6 · xhttp · none") + '</div></div></div>';
   // 3. a route that cannot connect, with its fix
   h += '<div class="row bad"><div><div class="sname">' + esc(v.names[2]) + '</div><div class="dom">sub.example.com</div>'
-     + '<div class="tags"><span class="tg ok">' + esc(fmt(v.ssl, 51)) + '</span></div></div>'
+     + '<div class="tags"><span class="tg ok">' + bd(fmt(v.ssl, 51)) + '</span></div></div>'
      + '<div class="be"><div class="t">127.0.0.1:8088</div>'
      + '<div class="rt"><span>/api-r4m*</span><span class="ar">→</span><span>127.0.0.1:2500</span></div>'
-     + '<div class="ibl">' + esc(v.ib) + ' ' + ltr("#7 · ws · tls") + '</div>'
-     + '<div class="wbox"><div class="m"><b>' + esc(v.warnTag) + '</b> · ' + esc(v.warn) + '</div>'
-     + '<span class="fx">' + esc(v.fix).replace("https://", "<bdi dir=\"ltr\">https://</bdi>") + '</span></div></div></div>';
+     + '<div class="ibl">' + bd(v.ib) + ' ' + ltr("#7 · ws · tls") + '</div>'
+     + '<div class="wbox"><div class="m"><b>' + esc(v.warnTag) + '</b> · ' + bd(v.warn) + '</div>'
+     + '<span class="fx">' + bd(v.fix).replace('<bdi dir="ltr">https</bdi>://', '<bdi dir="ltr">https://</bdi>') + '</span></div></div></div>';
   // 4. straight to Xray
   h += '<div class="row hide-m"><div><div class="dom">www.speedtest.net</div>'
-     + '<div class="tags"><span class="tg">' + esc(v.direct) + '</span></div></div>'
-     + '<div class="be"><div class="t">' + esc(v.reality) + '</div><div class="ibl">' + esc(v.sees) + '</div></div></div>';
+     + '<div class="tags"><span class="tg">' + bd(v.direct) + '</span></div></div>'
+     + '<div class="be"><div class="t">' + bd(v.reality) + '</div><div class="ibl">' + bd(v.sees) + '</div></div></div>';
   h += '</div></div>';
   $("pv").innerHTML = h;
 }
@@ -797,7 +800,7 @@ function render(){
 }
 
 function setVer(){
-  $("ver").innerHTML = VER ? '<a href="https://github.com/Plus98ir/Smart-Caddy/releases/latest" target="_blank" rel="noopener">' + esc(fmt(D.verLatest, VER)) + '</a>' : esc(D.verFree);
+  $("ver").innerHTML = VER ? '<a href="https://github.com/Plus98ir/Smart-Caddy/releases/latest" target="_blank" rel="noopener">' + bd(fmt(D.verLatest, VER)) + '</a>' : esc(D.verFree);
 }
 
 function applyLang(){
