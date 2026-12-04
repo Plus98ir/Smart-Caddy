@@ -5184,7 +5184,7 @@ textarea{width:100%;min-height:50vh;resize:vertical;padding:16px;border:1px soli
   font:13px/1.65 var(--mono)}
 textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent)}
 #form-card.editing .sec:first-of-type{border-color:var(--acc)}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:26px;z-index:9;
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:26px;z-index:80;
   background:rgba(24,22,42,.88);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
   border:1px solid var(--stroke-2);border-inline-start:3px solid var(--ok);
   border-radius:var(--r-sm);padding:12px 18px;font-size:14px;max-width:min(560px,92vw);
@@ -5251,44 +5251,68 @@ textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-m
 .sdot.off{background:var(--dim)}
 
 /* ---- sites: list + detail ---- */
-.sd{display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr);gap:16px;align-items:start}
-.sd-list{min-width:0;position:sticky;top:84px;display:flex;flex-direction:column;max-height:calc(100vh - 108px);padding:12px;border-radius:var(--r)}
-.sd-list input[type=search]{width:100%;padding:9px 12px;border:1px solid var(--stroke);border-radius:var(--r-sm);
-  background:var(--sunk);color:var(--ink);font:inherit;font-size:14px;margin:0 0 10px}
-.sd-list input[type=search]:focus{outline:none;border-color:var(--stroke-2);box-shadow:0 0 0 3px var(--hl)}
-.sd-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
-.sd-chips button{padding:4px 10px;font-size:12.5px;border-radius:8px;color:var(--mut);background:transparent;border:1px solid var(--stroke)}
+.sd-list{padding:0;border-radius:var(--r);overflow:hidden}
+.sd-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:14px 20px;border-bottom:1px solid var(--stroke)}
+.sd-bar input[type=search]{flex:0 1 320px;min-width:180px;padding:9px 12px;border:1px solid var(--stroke);border-radius:var(--r-sm);
+  background:var(--sunk);color:var(--ink);font:inherit;font-size:14px;margin:0}
+.sd-bar input[type=search]:focus{outline:none;border-color:var(--stroke-2);box-shadow:0 0 0 3px var(--hl)}
+.sd-chips{display:flex;flex-wrap:wrap;gap:6px}
+.sd-chips button{padding:5px 11px;font-size:12.5px;border-radius:8px;color:var(--mut);background:transparent;border:1px solid var(--stroke)}
 .sd-chips button i{display:inline-block;unicode-bidi:isolate;font-style:normal;font-family:var(--mono);font-size:11.5px;color:var(--dim);margin-inline-start:6px}
 .sd-chips button.on{color:var(--ink);border-color:var(--stroke-2);background:var(--glass-3)}
-.sd-items{overflow:auto;display:grid;gap:2px;align-content:start;margin:0 -4px;padding:0 4px}
-.sd-it{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:1px solid transparent;border-radius:var(--r-sm);
-  background:transparent;text-align:start;color:var(--ink)}
+.sd-th,.sd-it{display:grid;grid-template-columns:10px minmax(180px,1.1fr) minmax(0,1.6fr) minmax(110px,.55fr) minmax(0,.8fr) 16px;
+  gap:18px;align-items:center}
+.sd-th{padding:10px 20px;font-size:12px;color:var(--dim);border-bottom:1px solid var(--stroke)}
+.sd-it{width:100%;padding:13px 20px;border:0;border-bottom:1px solid var(--stroke);border-radius:0;background:transparent;
+  text-align:start;color:var(--ink);font-size:13.5px;font-weight:400}
+.sd-items .sd-it:last-of-type{border-bottom:0}
 .sd-it:hover{background:var(--glass-2)}
-.sd-it.on{background:var(--glass-3);border-color:var(--stroke-2)}
+.sd-it.on{background:var(--glass-3)}
 .sd-it[hidden]{display:none}
-.sd-it .sd-d{display:grid;min-width:0;gap:2px}
-.sd-it b{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;text-align:start}
-html[dir=rtl] .sd-it b{text-align:right}
-.sd-it .sd-d span{font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sd-none{color:var(--dim);font-size:13px;padding:12px}
-.sd-pane{min-width:0}
-.sd-pick{display:grid;place-items:center;text-align:center;min-height:260px;color:var(--mut);font-size:14px;border-radius:var(--r);
-  border:1px dashed var(--stroke-2);padding:24px}
-.sd-h{padding:18px 20px;border-radius:var(--r);margin-bottom:16px}
-.sd-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.sd-top .sdot{width:10px;height:10px}
-.sd-top .dom{font-size:16px}
-.sd-top .acts{display:flex;gap:6px;flex-wrap:wrap}
-.sd-tags{margin-top:12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sd-it > span{min-width:0}
+.c-dom b{display:block;font-family:var(--mono);font-weight:500;font-size:13.5px;direction:ltr;text-align:left;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html[dir=rtl] .c-dom b{text-align:right}
+.c-dom small{display:block;color:var(--mut);font-size:12px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.c-be{color:var(--mut);font-size:12.5px;line-height:1.6}
+.c-be code{font-family:var(--mono);color:var(--ink);font-size:12.5px;background:none;padding:0}
+.c-be .w{display:block;color:var(--warn)}
+.c-cert{color:var(--mut);font-size:12.5px}
+.c-cert.warn{color:var(--warn)}
+.c-cert.bad{color:var(--bad)}
+.c-tags{display:flex;gap:6px;flex-wrap:wrap}
+.c-tags .tag{margin:0}
+.sd-it .chev{width:16px;height:16px;color:var(--dim)}
+html[dir=rtl] .sd-it .chev{transform:scaleX(-1)}
+.sd-none{color:var(--dim);font-size:13px;padding:16px 20px}
+#dlist-wrap:not(:empty){margin-top:24px}
+/* edit drawer: slides in from the end side, the list stays behind it */
+.sd-drawer{position:fixed;top:0;bottom:0;inset-inline-end:0;z-index:60;width:min(1120px,94vw);background:var(--bg);
+  border-inline-start:1px solid var(--stroke-2);overflow:auto;overscroll-behavior:contain;padding:0 28px;
+  transform:translateX(100%);visibility:hidden;transition:transform .22s ease-out,visibility .22s}
+html[dir=rtl] .sd-drawer{transform:translateX(-100%)}
+html.sdopen .sd-drawer{transform:none;visibility:visible}
+.sd-scrim{position:fixed;inset:0;z-index:59;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .2s}
+html.sdopen .sd-scrim{opacity:1;pointer-events:auto}
+html.sdopen{overflow:hidden}
+.sd-dbar{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:12px;padding:16px 0;margin-bottom:16px;
+  background:var(--bg);border-bottom:1px solid var(--stroke)}
+.sd-dbar .sdot{width:10px;height:10px}
+.sd-dbar .dom{font-size:16px}
+.sd-dbar .sname{margin:0}
+.sd-dbar .acts{display:flex;gap:6px;flex-wrap:wrap}
+.sd-h{padding:16px 20px;border-radius:var(--r);margin-bottom:16px}
+.sd-tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .sd-tags .ssl{display:inline-flex;align-items:center;gap:6px}
 .sd-tags .tag{margin:0}
 .sd-flow{margin-top:12px;padding-top:12px;border-top:1px solid var(--stroke);font-size:13.5px;display:grid;gap:4px}
 #sd-form #form-card .stp,#sd-form #form-card .tab-head{display:none}
-#dlist-wrap:not(:empty){margin-top:24px}
+#sd-form .formnav{position:sticky;bottom:0;z-index:3;margin:16px 0 0;padding:14px 0;background:var(--bg);border-top:1px solid var(--stroke)}
 @media (max-width:900px){
-  .sd{grid-template-columns:minmax(0,1fr)}
-  .sd-list{position:static;max-height:none}
-  .sd-items{max-height:50vh}
+  .sd-th{display:none}
+  .sd-it{grid-template-columns:10px minmax(0,1fr) auto;gap:12px}
+  .c-be,.c-tags,.sd-it .chev{display:none}
+  .sd-drawer{width:100vw;padding:0 16px}
 }
 
 /* ---- add: three steps + live summary ---- */
@@ -5404,6 +5428,12 @@ html[dir=rtl] .stp button{padding:8px 8px 8px 14px}
     <span data-t="tab_settings">Settings</span></button>
 </nav>
 <div class="scrim" id="scrim"></div>
+<div class="sd-scrim" id="sd-scrim"></div>
+<aside class="sd-drawer" id="sd-drawer" role="dialog" aria-modal="true" aria-labelledby="sd-dtitle">
+  <div class="sd-dbar" id="sd-dbar"></div>
+  <div id="sd-head"></div>
+  <div id="sd-form"></div>
+</aside>
 
 <main>
 
@@ -6566,7 +6596,18 @@ function render(d){
     if (rw) meta.push(esc(t('sd_rw')));
     else if (s.routes.length) meta.push(bd(s.routes.length === 1 ? t('sd_route1') : t('sd_routes', s.routes.length)));
     if (!meta.length) meta.push('<bdi dir="ltr">' + esc(s.target || '') + '</bdi>');
-    ROWS.push({s, i, st, url, notes, backend, meta: meta.join(' · '),
+    let be = s.target ? '<code>' + esc(s.target) + '</code>' : esc(t('sec_extra'));
+    if (s.sni) be = esc(t('sni_cli'));
+    if (s.routes.length) be += ' · ' + bd(s.routes.length === 1 ? t('sd_route1') : t('sd_routes', s.routes.length));
+    if (rw) be += '<span class="w">' + esc(t('sd_rw')) + '</span>';
+    const cert = !isNaN(days) ? bd(t('days_left', days))
+               : esc(t({pending: 'tag_pending', internal: 'tag_internal', xray: 'tag_xray', none: 'tag_none'}[s.cert] || '') || '—');
+    const cdn = !!s.sni || s.routes.some(r => r.kind === 'ws' || r.kind === 'h2c' || /^h2c:\/\//.test(r.target));
+    const panel = !!(s.insecure || s.nobuffer);
+    const tg = (cdn ? '<span class="tag cdn">CDN</span>' : '') + (panel ? '<span class="tag">' + esc(t('sd_panel')) + '</span>' : '')
+             + (!s.form_ok ? '<span class="tag warn">' + esc(t('tag_custom')) + '</span>' : '');
+    ROWS.push({s, i, st, url, notes, backend, meta: meta.join(' · '), be, cert, tg,
+      ccls: days < 7 ? 'bad' : days < 21 ? 'warn' : '',
       warn: st !== 'ok',
       cdn: !!s.sni || s.routes.some(r => r.kind === 'ws' || r.kind === 'h2c' || /^h2c:\/\//.test(r.target)),
       panel: !!(s.insecure || s.nobuffer),
@@ -6581,26 +6622,28 @@ function render(d){
   document.querySelectorAll('[data-raw]').forEach(b => b.onclick = () => openRaw(b.dataset.raw));
   document.querySelectorAll('[data-cert]').forEach(b => b.onclick = () => toCaddy(b.dataset.cert));
   document.querySelectorAll('[data-renew]').forEach(b => b.onclick = () => renewCert(b.dataset.renew));
-  // a site picked before a save opens again with what was saved
-  if (SEL && !EDITING && TAB === 'sites'){
-    const s = SITES.find(x => x.domain === SEL);
-    if (s) startEdit(s); else { SEL = null; sdPaint(); }
-  }
 }
 
-// Sites tab: the list on one side, the picked site and its form on the other.
+// Sites tab: one full-width list; a click opens the site and its form in a drawer.
 // The frame is built once, so a refresh keeps the search text and the open form.
+let SDQ_TYPED = false;
 function sdRender(dh){
   if (!$('#sites .sd')){
-    $('#sites').innerHTML = '<div class="sd"><div class="sd-list glass"><input type="search" id="sd-q" autocomplete="off" spellcheck="false">'
-      + '<div class="sd-chips" id="sd-chips"></div><div class="sd-items" id="sd-items"></div></div>'
-      + '<div class="sd-pane"><div id="sd-head"></div><div id="sd-form"></div><div class="sd-pick" id="sd-pick"></div></div></div>'
+    // readonly until focused: browsers would otherwise fill a saved username in here
+    $('#sites').innerHTML = '<div class="sd"><div class="sd-list glass"><div class="sd-bar">'
+      + '<input type="search" id="sd-q" name="sd-filter" autocomplete="off" spellcheck="false" readonly>'
+      + '<div class="sd-chips" id="sd-chips"></div></div><div class="sd-th" id="sd-th"></div><div class="sd-items" id="sd-items"></div></div></div>'
       + '<div id="dlist-wrap"></div>';
-    $('#sd-q').oninput = sdFilter;
+    const q = $('#sd-q');
+    q.onfocus = () => q.removeAttribute('readonly');
+    q.onkeydown = () => { SDQ_TYPED = true; };
+    q.oninput = () => { if (!SDQ_TYPED) q.value = ''; sdFilter(); };
   }
+  if (!SDQ_TYPED) $('#sd-q').value = '';
   $('#sd-q').placeholder = t('sd_search');
   $('#sd-q').setAttribute('aria-label', t('sd_search'));
-  $('#sd-pick').textContent = t('sd_pick');
+  $('#sd-th').innerHTML = '<span></span><span>' + esc(t('th_domain')) + '</span><span>' + esc(t('th_backend')) + '</span><span>'
+    + esc(t('as_cert')) + '</span><span>' + esc(t('th_notes')) + '</span><span></span>';
   const c = {all: ROWS.length};
   for (const k of ['warn', 'cdn', 'panel']) c[k] = ROWS.filter(r => r[k]).length;
   if (FILT !== 'all' && !c[FILT]) FILT = 'all';
@@ -6611,9 +6654,12 @@ function sdRender(dh){
     document.querySelectorAll('#sd-chips [data-f]').forEach(x => x.classList.toggle('on', x === b));
     sdFilter();
   });
+  const chev = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
   $('#sd-items').innerHTML = ROWS.map(r =>
     '<button type="button" class="sd-it" data-sel="' + r.i + '"><span class="sdot ' + r.st + '"></span>'
-    + '<span class="sd-d"><b>' + esc(r.s.domain) + '</b><span>' + r.meta + '</span></span></button>').join('')
+    + '<span class="c-dom"><b>' + esc(r.s.domain) + '</b>' + (r.s.name ? '<small>' + esc(r.s.name) + '</small>' : '') + '</span>'
+    + '<span class="c-be">' + r.be + '</span><span class="c-cert ' + r.ccls + '">' + r.cert + '</span>'
+    + '<span class="c-tags">' + r.tg + '</span>' + chev + '</button>').join('')
     + '<div class="sd-none" id="sd-none" hidden>' + esc(t('sd_none')) + '</div>';
   document.querySelectorAll('#sd-items [data-sel]').forEach(b => b.onclick = () => {
     const s = SITES[+b.dataset.sel];
@@ -6635,23 +6681,29 @@ function sdFilter(){
   $('#sd-none').hidden = any;
 }
 function sdPaint(){
-  if (!$('#sd-head')) return;
   const r = ROWS.find(x => x.s.domain === SEL);
   document.querySelectorAll('#sd-items [data-sel]').forEach(b => b.classList.toggle('on', !!r && +b.dataset.sel === r.i));
-  $('#sd-pick').hidden = !!r;
-  if (!r){ $('#sd-head').innerHTML = ''; return; }
-  $('#sd-head').innerHTML = '<div class="sd-h glass"><div class="sd-top"><span class="sdot ' + r.st + '"></span><div>'
+  if (!r){ $('#sd-dbar').innerHTML = ''; $('#sd-head').innerHTML = ''; return; }
+  $('#sd-dbar').innerHTML = '<span class="sdot ' + r.st + '"></span><div id="sd-dtitle">'
     + (r.s.name ? '<div class="sname">' + esc(r.s.name) + '</div>' : '')
     + '<div class="dom"><a class="ltr" href="' + esc(r.url) + '" target="_blank" rel="noopener">' + esc(r.s.domain) + '</a></div></div>'
-    + '<span class="grow"></span><div class="acts">' + r.acts + '</div></div>'
-    + '<div class="sd-tags">' + r.notes + '</div><div class="sd-flow">' + r.backend + '</div></div>';
-  const h = $('#sd-head');
-  h.querySelectorAll('[data-del]').forEach(b => b.onclick = () => remove(b.dataset.del));
-  h.querySelectorAll('[data-off]').forEach(b => b.onclick = () => off443(b.dataset.off, b.dataset.port));
-  h.querySelectorAll('[data-raw]').forEach(b => b.onclick = () => openRaw(b.dataset.raw));
-  h.querySelectorAll('[data-cert]').forEach(b => b.onclick = () => toCaddy(b.dataset.cert));
-  h.querySelectorAll('[data-renew]').forEach(b => b.onclick = () => renewCert(b.dataset.renew));
+    + '<span class="grow"></span><div class="acts">' + r.acts
+    + '<button type="button" class="link" id="sd-close">' + esc(t('close')) + '</button></div>';
+  $('#sd-head').innerHTML = '<div class="sd-h glass"><div class="sd-tags">' + r.notes + '</div><div class="sd-flow">' + r.backend + '</div></div>';
+  for (const h of [$('#sd-dbar'), $('#sd-head')]){
+    h.querySelectorAll('[data-del]').forEach(b => b.onclick = () => remove(b.dataset.del));
+    h.querySelectorAll('[data-off]').forEach(b => b.onclick = () => off443(b.dataset.off, b.dataset.port));
+    h.querySelectorAll('[data-raw]').forEach(b => b.onclick = () => openRaw(b.dataset.raw));
+    h.querySelectorAll('[data-cert]').forEach(b => b.onclick = () => toCaddy(b.dataset.cert));
+    h.querySelectorAll('[data-renew]').forEach(b => b.onclick = () => renewCert(b.dataset.renew));
+  }
+  $('#sd-close').onclick = sdClose;
 }
+function sdClose(){ if (!busy){ SEL = null; stopEdit(); } }
+$('#sd-scrim').onclick = sdClose;
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && document.documentElement.classList.contains('sdopen') && !$('#raw').open) sdClose();
+});
 
 // Where each certificate and key sit on disk, ready to paste into x-ui, Xray
 // or any other program that serves TLS itself on the same domain.
@@ -7501,15 +7553,18 @@ function startEdit(s){
   $('#sni-note').hidden = !(s.sni && !sniSimple(s));
   // edit beside the list, in the Sites tab
   SEL = s.domain;
-  if (TAB !== 'sites') setTab('sites');
   $('#sd-form').appendChild($('#form-card'));
   stepSet(0);
   sdPaint();
-  if (matchMedia('(max-width:900px)').matches) $('#sd-head').scrollIntoView({behavior:'smooth', block:'start'});
+  $('#sd-drawer').scrollTop = 0;
+  document.documentElement.classList.add('sdopen');
+  setTimeout(() => { if (EDITING) $('#f-target').focus({preventScroll:true}); }, 230);
 }
 
 function stopEdit(){
   EDITING = null;
+  SEL = null;
+  document.documentElement.classList.remove('sdopen');
   $('#form-slot').appendChild($('#form-card'));
   if ($('#edit-dlg').open) $('#edit-dlg').close();
   $('#add').reset();
