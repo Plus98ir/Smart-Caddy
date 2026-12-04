@@ -5173,6 +5173,10 @@ dialog{border:1px solid var(--stroke-2);border-radius:var(--r);color:var(--ink);
 #edit-dlg{width:min(1680px,calc(100vw - 2*max(28px,2vw)));max-width:none;max-height:calc(100vh - 32px);overscroll-behavior:contain}
 html:has(dialog[open]){overflow:hidden}
 @media (max-width:640px){#edit-dlg{width:calc(100vw - 32px);padding:16px}}
+/* sections stay separate cards: the window is a step darker than its sections */
+#edit-dlg{background:var(--bg)}
+.sec.glass{border-color:var(--stroke-2)}
+.sec + .sec{margin-top:16px}
 dialog::backdrop{background:rgba(4,3,10,.6);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
 textarea{width:100%;min-height:50vh;resize:vertical;padding:16px;border:1px solid var(--stroke);
   border-radius:var(--r-sm);background:var(--sunk);color:var(--ink);tab-size:4;direction:ltr;text-align:left;
