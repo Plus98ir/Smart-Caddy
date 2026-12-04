@@ -6668,7 +6668,10 @@ function render(d){
     const cert = !isNaN(days) ? bd(t('days_left', days))
                : esc(t({pending: 'tag_pending', internal: 'tag_internal', xray: 'tag_xray', none: 'tag_none'}[s.cert] || '') || '—');
     const cdn = !!s.sni || s.routes.some(r => r.kind === 'ws' || r.kind === 'h2c' || /^h2c:\/\//.test(r.target));
-    const panel = !!(s.insecure || s.nobuffer);
+    // 'Admin panel' tick = no buffering + unchecked https backend, for every route of the site.
+    // CDN sites tick it for their streaming routes; only a site whose own target is a
+    // backend (not a redirect / folder) is an actual panel.
+    const panel = !!(s.insecure || s.nobuffer) && !/^(redirect:|\/)/.test(s.target || '');
     const tg = (cdn ? '<span class="tag cdn">CDN</span>' : '') + (panel ? '<span class="tag">' + esc(t('sd_panel')) + '</span>' : '')
              + (!s.form_ok ? '<span class="tag warn">' + esc(t('tag_custom')) + '</span>' : '')
              + (cfBad && s.cert_via === 'cloudflare' ? '<span class="tag bad">' + esc(t('cf_tag_bad')) + '</span>' : '');
@@ -6680,7 +6683,7 @@ function render(d){
       ccls: days < 7 ? 'bad' : days < 21 ? 'warn' : '',
       warn: st !== 'ok',
       cdn: !!s.sni || s.routes.some(r => r.kind === 'ws' || r.kind === 'h2c' || /^h2c:\/\//.test(r.target)),
-      panel: !!(s.insecure || s.nobuffer),
+      panel,
       acts: (s.sni && sniIb.id ? '<button class="link" data-off="' + sniIb.id + '" data-port="' + esc(s.sni.split(':').pop()) + '">' + esc(t('rl_take')) + '</button>' : '')
           + '<button class="link go" data-raw="' + esc(s.domain) + '">' + esc(t('config')) + '</button>'
           + '<button class="link" data-del="' + esc(s.domain) + '">' + esc(t('remove')) + '</button>'});
