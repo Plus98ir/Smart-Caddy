@@ -4,255 +4,350 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Smart-Caddy</title>
-<meta name="description" content="Give it a domain, it builds the reverse proxy. Automatic TLS, validate-and-rollback, a web panel, and it coexists with Xray on :443.">
+<meta name="description" content="One bash script that runs Caddy next to Xray and x-ui on the same port 443: automatic certificates, a bilingual web panel, Reality on :443, and every change validated and rolled back if it fails.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Vazirmatn:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{--gutter:max(50px,3vw)}@media (max-width:640px){:root{--gutter:16px}}
-
 :root{
-  --bg:#060a13; --card:#0d1524; --card2:#111b2e; --ink:#0a1220;
-  --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.14);
-  --fg:#e8eef8; --mut:#8a9ab4; --dim:#5f6f8b;
-  --a1:#2ee6c5; --a2:#4b8cff; --a3:#8b5cf6;
-  --ok:#2ee6a0; --warn:#ffb545; --bad:#ff5f6d;
-  --mw:1120px;
+  --bg:#0b0d11; --s1:#111419; --s2:#161a21; --s3:#1d222b;
+  --line:rgba(225,232,245,.08); --line2:rgba(225,232,245,.14);
+  --fg:#e8ebf1; --mut:#a3abb9; --dim:#737b8c;
+  --acc:#3fd69a; --acc-ink:#05261a; --warn:#e9b44c; --bad:#f07178;
+  --sans:"IBM Plex Sans",-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --fa:Vazirmatn,"Segoe UI",Tahoma,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.2,.7,.2,1);
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
-html{scroll-behavior:smooth}
-body{
-  background:var(--bg);color:var(--fg);
-  font:15px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Noto Sans",sans-serif;
-  -webkit-font-smoothing:antialiased;
-  background-image:
-    radial-gradient(900px 520px at 12% -6%, rgba(75,140,255,.17), transparent 62%),
-    radial-gradient(820px 460px at 90% 2%, rgba(46,230,197,.12), transparent 62%),
-    radial-gradient(760px 520px at 50% 104%, rgba(139,92,246,.10), transparent 62%);
-  background-attachment:fixed;
-}
-html[dir="rtl"] body{font-family:Vazirmatn,"Segoe UI",Tahoma,"Iranian Sans",sans-serif}
-.wrap{width:100%;margin:0 auto;padding:0 var(--gutter)}
-a{color:var(--a1);text-decoration:none}
-a:hover{text-decoration:underline}
-code,kbd,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
-code{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:6px;padding:1.5px 6px;font-size:.88em;direction:ltr;display:inline-block}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{background:var(--bg);color:var(--fg);font:16px/1.65 var(--sans);-webkit-font-smoothing:antialiased}
+html[lang=fa] body{font-family:var(--fa);line-height:1.8}
+.wrap{width:100%;padding-inline:var(--gutter)}
+a{color:var(--fg);text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}
+a:hover{text-decoration-color:var(--fg)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:6px}
+code,pre,kbd{font-family:var(--mono)}
+code{font-size:.86em;background:var(--s2);border:1px solid var(--line);border-radius:6px;padding:1px 6px;direction:ltr;unicode-bidi:isolate}
+.mono{font-family:var(--mono)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);flex:none}
+.dot.w{background:var(--warn)}
+.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
 
-/* header */
-header{position:sticky;top:0;z-index:50;background:rgba(6,10,19,.74);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
-.topbar{display:flex;align-items:center;gap:12px;height:62px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.2px;font-size:16px}
-.logo{width:30px;height:30px;border-radius:9px;flex:0 0 auto;background:linear-gradient(135deg,var(--a1),var(--a2));display:grid;place-items:center;color:#04121a;font-weight:900;font-size:16px}
+/* ---------- header ---------- */
+header{position:sticky;top:0;z-index:50;background:rgba(11,13,17,.86);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topbar{display:flex;align-items:center;gap:24px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:16px;color:var(--fg);text-decoration:none;font-family:var(--sans)}
+.brand svg{width:24px;height:24px;stroke:var(--acc);stroke-width:1.75;fill:none;stroke-linecap:round;stroke-linejoin:round}
+html[dir=rtl] .brand svg{transform:scaleX(-1)}
 .spacer{flex:1}
-.nav{display:flex;gap:20px;font-size:13.5px}
-.nav a{color:var(--mut)}
-.nav a:hover{color:var(--fg);text-decoration:none}
-.ghbtn,.langbtn{cursor:pointer;border:1px solid var(--line2);background:rgba(255,255,255,.05);color:var(--fg);border-radius:10px;padding:8px 13px;font:inherit;font-size:13px;font-weight:600;transition:.15s;white-space:nowrap}
-.ghbtn:hover,.langbtn:hover{background:rgba(255,255,255,.1);border-color:var(--a2);text-decoration:none}
+.nav{display:flex;gap:24px;font-size:14px}
+.nav a{color:var(--mut);text-decoration:none;transition:color .15s var(--ease)}
+.nav a:hover{color:var(--fg)}
+.hbtn{border:1px solid var(--line2);background:transparent;color:var(--fg);border-radius:10px;padding:8px 14px;font:inherit;font-size:14px;font-weight:500;cursor:pointer;text-decoration:none;white-space:nowrap;transition:background-color .15s var(--ease),border-color .15s var(--ease)}
+.hbtn:hover{background:var(--s2);border-color:rgba(225,232,245,.24)}
+.hbtn.lang{font-family:var(--fa)}
+html[lang=fa] .hbtn.lang{font-family:var(--sans)}
 
-/* hero */
-.hero{padding:76px 0 26px;text-align:center}
-.tag{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;font-size:12.5px;color:var(--a1);border:1px solid rgba(46,230,197,.28);background:rgba(46,230,197,.07);margin-bottom:24px}
-h1{font-size:clamp(32px,5.6vw,58px);line-height:1.12;margin:0 0 20px;font-weight:800;letter-spacing:-.8px;
-  background:linear-gradient(100deg,#fff 6%,var(--a1) 44%,var(--a2) 76%,var(--a3));
-  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
-.lede{max-width:680px;margin:0 auto 30px;color:var(--mut);font-size:17px}
+/* ---------- hero ---------- */
+.hero{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:56px;align-items:center;
+  min-height:min(880px,calc(100vh - 64px));padding-block:64px}
+.status{display:inline-flex;align-items:center;gap:10px;font-family:var(--mono);font-size:13px;color:var(--mut);margin-bottom:24px}
+.status a{color:var(--mut)}
+h1{font-size:clamp(34px,3.9vw,56px);line-height:1.1;font-weight:600;letter-spacing:-.02em;margin:0 0 20px;max-width:16ch;text-wrap:balance}
+html[lang=fa] h1{letter-spacing:0;line-height:1.35;max-width:18ch}
+.lede{font-size:18px;color:var(--mut);margin:0 0 32px;max-width:56ch}
+.cmd{display:flex;align-items:stretch;border:1px solid var(--line2);border-radius:12px;background:var(--s1);overflow:hidden;direction:ltr}
+.cmd pre{margin:0;padding:16px 18px;flex:1;overflow-x:auto;font-size:13.5px;line-height:1.6;color:#cfd6e2;white-space:pre-wrap;word-break:break-all}
+.cmd pre .p{color:var(--acc)}
+.cmd .cp{flex:none;border:0;border-left:1px solid var(--line2);background:transparent;color:var(--fg);cursor:pointer;font:500 13px var(--sans);padding:0 20px;transition:background-color .15s var(--ease)}
+html[lang=fa] .cmd .cp{font-family:var(--fa)}
+.cmd .cp:hover{background:var(--s2)}
+.cmd .cp.done{color:var(--acc)}
+.under{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;margin-top:16px;font-size:14px;color:var(--dim)}
+.under a{color:var(--mut)}
 
-/* install box */
-.inst{max-width:1200px;margin:0 auto}
-.instbar{display:flex;align-items:center;gap:10px;justify-content:center;margin-bottom:10px;color:var(--dim);font-size:12.5px}
-.cmd{display:flex;align-items:stretch;gap:0;border:1px solid var(--line2);border-radius:13px;background:var(--ink);overflow:hidden;text-align:start}
-.cmd pre{margin:0;padding:16px 18px;flex:1;overflow-x:auto;font-size:13.5px;line-height:1.6;direction:ltr;text-align:left;color:#cfe0f5}
-.cmd pre .p{color:var(--a1)}
-.cmd .cp{flex:0 0 auto;border:0;border-inline-start:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--mut);cursor:pointer;font:inherit;font-size:12.5px;font-weight:700;padding:0 18px;transition:.15s}
-.cmd .cp:hover{background:rgba(75,140,255,.18);color:var(--fg)}
-.cmd .cp.done{color:var(--ok)}
-.hint{margin-top:12px;color:var(--dim);font-size:13px;text-align:center}
+/* ---------- panel preview (hero moment) ---------- */
+.win{border:1px solid var(--line2);border-radius:18px;background:var(--s1);overflow:hidden;
+  box-shadow:0 40px 80px -40px rgba(0,0,0,.8)}
+.win-bar{display:flex;align-items:center;gap:12px;height:44px;padding-inline:16px;border-bottom:1px solid var(--line);background:var(--bg)}
+.url{flex:1;display:flex;align-items:center;gap:8px;max-width:340px;height:28px;padding-inline:12px;border-radius:8px;background:var(--s2);color:var(--dim);font:12px var(--mono);direction:ltr}
+.url .ic{width:13px;height:13px}
+.win-body{display:grid;grid-template-columns:56px minmax(0,1fr)}
+.rail{border-inline-end:1px solid var(--line);padding:12px 0;display:flex;flex-direction:column;align-items:center;gap:4px}
+.rail span{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:var(--dim)}
+.rail span.on{background:var(--s3);color:var(--fg);box-shadow:inset 0 0 0 1px var(--line2)}
+.rail .ic{width:17px;height:17px}
+.pane{padding:20px 20px 24px;min-width:0}
+.pane-h{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.pane-h b{font-size:18px;font-weight:600}
+.pane-h .n{color:var(--dim);font:12px var(--mono)}
+.pane-h .add{margin-inline-start:auto;background:var(--acc);color:var(--acc-ink);border-radius:8px;padding:6px 12px;font-size:13px;font-weight:600}
+.row{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.4fr);gap:16px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--s2);margin-bottom:8px}
+.row:last-child{margin-bottom:0}
+.row.bad{border-color:rgba(233,180,76,.4)}
+.sname{font-size:12px;color:var(--mut)}
+.dom{font-size:14px;font-weight:500;overflow-wrap:anywhere;direction:ltr;text-align:start;unicode-bidi:isolate}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tg{font-size:11.5px;line-height:1;padding:5px 8px;border-radius:6px;border:1px solid var(--line2);color:var(--mut);white-space:nowrap}
+.tg.ok{color:var(--acc);border-color:rgba(63,214,154,.3)}
+.tg.w{color:var(--warn);border-color:rgba(233,180,76,.4)}
+.be{min-width:0;font-size:12.5px}
+.be .t{font-family:var(--mono);font-size:12px;color:var(--fg);direction:ltr;text-align:start;unicode-bidi:isolate;overflow-wrap:anywhere}
+.rt{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;font:12px var(--mono);color:var(--fg);direction:ltr;justify-content:flex-start}
+html[dir=rtl] .rt{justify-content:flex-end}
+.rt .ar{color:var(--dim)}
+.rt .k{font-family:var(--sans);font-size:11px;color:var(--mut);border:1px solid var(--line2);border-radius:6px;padding:2px 6px}
+.ibl{margin-top:4px;color:var(--dim);font-size:12px}
+.ibl bdi{font-family:var(--mono);font-size:11.5px}
+.wbox{margin-top:10px;padding:10px 12px;border-radius:8px;background:rgba(233,180,76,.07);border:1px solid rgba(233,180,76,.25)}
+.wbox .m{color:var(--fg);font-size:12.5px;line-height:1.6}
+.wbox .m b{color:var(--warn);font-weight:500}
+.wbox .fx{display:inline-block;margin-top:8px;border:1px solid rgba(233,180,76,.45);color:var(--warn);border-radius:8px;padding:4px 10px;font-size:12px}
 
-/* generic */
-section{padding:52px 0}
-.h2{font-size:clamp(23px,3.2vw,33px);font-weight:800;margin:0 0 10px;letter-spacing:-.4px}
-.sub{color:var(--mut);margin:0 0 28px;max-width:720px}
-.center{text-align:center}.center .sub,.sub.center{margin-inline:auto}
-.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;box-shadow:0 20px 50px -30px rgba(0,0,0,.9)}
-.pad{padding:24px}
+/* ---------- sections ---------- */
+section{padding-block:88px;border-top:1px solid var(--line)}
+.sh{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:24px 56px;align-items:end;margin-bottom:40px}
+.h2{font-size:clamp(26px,2.6vw,36px);line-height:1.2;font-weight:600;letter-spacing:-.01em;margin:0}
+html[lang=fa] .h2{letter-spacing:0;line-height:1.5}
+.sub{color:var(--mut);margin:0;max-width:68ch}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:16px}
 
-/* features */
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px}
-.f{padding:24px}
-.f .ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;margin-bottom:15px;
-  background:linear-gradient(135deg,rgba(46,230,197,.17),rgba(75,140,255,.17));border:1px solid rgba(46,230,197,.22)}
-.f .ic svg{width:19px;height:19px;stroke:var(--a1);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.f h3{margin:0 0 8px;font-size:16.5px;font-weight:700}
-.f p{margin:0;color:var(--mut);font-size:14px}
+/* features: four groups */
+.groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.grp{padding:28px}
+.grp-h{display:flex;align-items:center;gap:10px;margin-bottom:4px;color:var(--mut)}
+.grp-h h3{margin:0;font-size:19px;font-weight:600;color:var(--fg)}
+.grp-s{color:var(--dim);font-size:14px;margin:0 0 12px;padding-inline-start:28px}
+.it{padding:14px 0 14px 28px;border-top:1px solid var(--line)}
+html[dir=rtl] .it{padding:14px 28px 14px 0}
+.it:first-of-type{border-top:0}
+.it b{display:block;font-weight:500;font-size:15.5px;margin-bottom:2px}
+.it span{color:var(--mut);font-size:14.5px}
+.it .new{font:11px var(--mono);color:var(--acc);margin-inline-start:8px;font-weight:400;vertical-align:1px}
 
-/* targets */
-.tg{display:grid;grid-template-columns:auto 1fr;gap:0}
-.tg>div{padding:13px 16px;border-bottom:1px solid var(--line)}
-.tg>div:nth-last-child(-n+2){border-bottom:0}
-.tg .k{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;color:var(--a1);white-space:nowrap;direction:ltr;text-align:left}
-.tg .v{color:var(--mut);font-size:14px}
+/* backends */
+.bk{display:grid;grid-template-columns:minmax(220px,auto) 1fr}
+.bk>div{padding:14px 20px;border-top:1px solid var(--line)}
+.bk>div:nth-child(-n+2){border-top:0}
+.bk .k{font:13px var(--mono);color:var(--acc);direction:ltr;text-align:left;white-space:nowrap}
+html[dir=rtl] .bk .k{text-align:right}
+.bk .v{color:var(--mut);font-size:15px}
 
-/* flow diagram */
-.flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;margin-top:6px}
-.node{flex:1 1 150px;min-width:140px;padding:16px 14px;border-radius:13px;background:var(--ink);border:1px solid var(--line);text-align:center}
-.node .t{font-weight:700;font-size:14px;margin-bottom:4px}
-.node .d{color:var(--dim);font-size:12px;line-height:1.5}
-.node.hi{border-color:rgba(46,230,197,.35);background:linear-gradient(180deg,rgba(46,230,197,.08),var(--ink))}
-.node.hi .t{color:var(--a1)}
-.arw{flex:0 0 34px;display:grid;place-items:center;color:var(--dim);font-size:17px}
-html[dir="rtl"] .arw{transform:scaleX(-1)}
+/* port 443 map */
+.map{display:grid;grid-template-columns:minmax(140px,.7fr) 48px minmax(170px,.85fr) 48px minmax(0,2.4fr);align-items:center;padding:32px}
+.nd{padding:16px 18px;border-radius:12px;background:var(--s2);border:1px solid var(--line)}
+.nd .t{font-weight:600;font-size:15px}
+.nd .d{color:var(--dim);font-size:13px;margin-top:2px}
+.nd.router{border-color:rgba(63,214,154,.35)}
+.nd.router .t{display:flex;align-items:center;gap:8px}
+.wire{height:1px;background:var(--line2);position:relative}
+.wire::after{content:"";position:absolute;inset-inline-end:0;top:-3px;width:7px;height:7px;border-top:1px solid var(--line2);border-right:1px solid var(--line2);transform:rotate(45deg)}
+html[dir=rtl] .wire::after{transform:rotate(-135deg)}
+.lanes{display:flex;flex-direction:column;gap:12px}
+.lane{position:relative;display:grid;grid-template-columns:minmax(150px,auto) 1fr;gap:16px;align-items:center;padding:14px 16px;border-radius:12px;border:1px solid var(--line);background:var(--s2)}
+.lane::before{content:"";position:absolute;inset-inline-start:-25px;top:-7px;bottom:-7px;width:1px;background:var(--line2)}
+.lane:first-child::before{top:50%}
+.lane:last-child::before{bottom:50%}
+.lane::after{content:"";position:absolute;inset-inline-start:-25px;top:50%;width:24px;height:1px;background:var(--line2)}
+.lane .nm{font:12.5px var(--mono);color:var(--fg);direction:ltr;text-align:start;unicode-bidi:isolate;overflow-wrap:anywhere}
+.lane .to{display:flex;align-items:baseline;gap:10px}
+.lane .to .dot{transform:translateY(-1px)}
+.lane .to b{font-weight:500;font-size:14.5px;white-space:nowrap}
+.lane .to span{color:var(--mut);font-size:13.5px}
+.lane .to .dot.x{background:var(--mut)}
+.mnote{display:flex;gap:12px;align-items:flex-start;margin-top:16px;padding:18px 20px;color:var(--mut);font-size:14.5px}
+.mnote .ic{margin-top:4px;color:var(--dim)}
 
-/* commands table */
-.tblwrap{overflow-x:auto;border-radius:14px;border:1px solid var(--line)}
-table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:520px}
-th,td{padding:12px 14px;text-align:start;border-bottom:1px solid var(--line);vertical-align:top}
-tr:last-child td{border-bottom:0}
-th{color:var(--dim);font-size:11.5px;text-transform:uppercase;letter-spacing:.7px;font-weight:700;background:rgba(255,255,255,.02)}
-html[dir="rtl"] th{text-transform:none;letter-spacing:0}
-td.c{font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--a1);white-space:nowrap;direction:ltr;text-align:left}
-td.d{color:var(--mut)}
-
-/* panel list */
-.pl{margin:0;padding:0;list-style:none}
-.pl li{position:relative;padding-inline-start:26px;margin:10px 0;color:var(--mut);font-size:14.5px}
-.pl li::before{content:"";position:absolute;inset-inline-start:0;top:9px;width:9px;height:9px;border-radius:3px;
-  background:linear-gradient(135deg,var(--a1),var(--a2))}
-.two{display:grid;grid-template-columns:1.05fr .95fr;gap:22px;align-items:center}
+/* panel */
+.two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:start}
+.pl{margin:0;padding:24px 28px;list-style:none;columns:2;column-gap:32px}
+.pl li{break-inside:avoid;position:relative;padding-inline-start:18px;margin-bottom:12px;color:var(--mut);font-size:14.5px}
+.pl li::before{content:"";position:absolute;inset-inline-start:0;top:.7em;width:6px;height:6px;border-radius:50%;background:var(--dim)}
+.term{padding:24px}
+.term pre{margin:0;font-size:13.5px;line-height:1.9;color:#cfd6e2;direction:ltr;text-align:left;overflow-x:auto}
+.term pre .p{color:var(--acc)}
+.term p{margin:16px 0 0;color:var(--dim);font-size:14px}
 
 /* safety */
-.saf{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
-.s{padding:20px;border-radius:14px;background:var(--ink);border:1px solid var(--line)}
-.s .t{font-weight:700;font-size:14.5px;margin-bottom:6px;color:var(--ok)}
-.s .d{color:var(--mut);font-size:13.5px}
+.saf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.s{padding:24px}
+.s .t{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15.5px;margin-bottom:6px}
+.s .d{color:var(--mut);font-size:14.5px}
+
+/* commands */
+.tblwrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14.5px;min-width:560px}
+th,td{padding:12px 20px;text-align:start;border-top:1px solid var(--line);vertical-align:top}
+thead th{border-top:0;color:var(--dim);font-size:13px;font-weight:500}
+td.c{font:13px var(--mono);color:var(--acc);white-space:nowrap;direction:ltr;text-align:left}
+html[dir=rtl] td.c{text-align:right}
+td.d{color:var(--mut)}
 
 /* faq */
-details{border:1px solid var(--line);border-radius:13px;background:var(--card);margin-bottom:10px;overflow:hidden}
+.faq{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+details{border:1px solid var(--line);border-radius:12px;background:var(--s1)}
 details[open]{border-color:var(--line2)}
-summary{cursor:pointer;padding:16px 18px;font-weight:650;font-size:15px;list-style:none;display:flex;gap:12px;align-items:center}
+summary{cursor:pointer;padding:16px 20px;font-weight:500;font-size:15.5px;list-style:none;display:flex;gap:12px;align-items:center}
 summary::-webkit-details-marker{display:none}
-summary::after{content:"+";margin-inline-start:auto;color:var(--mut);font-weight:700;font-size:18px}
+summary::after{content:"+";margin-inline-start:auto;color:var(--dim);font-size:18px;line-height:1}
 details[open] summary::after{content:"\2212"}
-.ans{padding:0 18px 17px;color:var(--mut);font-size:14px}
+.ans{padding:0 20px 18px;color:var(--mut);font-size:14.5px}
 
-/* cta + footer */
-.cta{text-align:center;padding:44px 24px;border-radius:18px;
-  background:linear-gradient(140deg,rgba(46,230,197,.10),rgba(75,140,255,.10),rgba(139,92,246,.10));
-  border:1px solid var(--line2)}
-.cta h2{margin:0 0 10px;font-size:clamp(22px,3vw,30px);font-weight:800;letter-spacing:-.4px}
-.cta p{margin:0 0 22px;color:var(--mut)}
-.btn{display:inline-block;border:0;border-radius:12px;padding:13px 28px;font:inherit;font-size:15px;font-weight:700;
-  color:#04121a;background:linear-gradient(120deg,var(--a1),var(--a2));box-shadow:0 12px 30px -12px rgba(75,140,255,.7);transition:.15s}
-.btn:hover{transform:translateY(-1px);filter:brightness(1.07);text-decoration:none}
-footer{border-top:1px solid var(--line);padding:32px 0 56px;color:var(--dim);font-size:13px;text-align:center;margin-top:36px}
+/* end */
+.end{display:flex;flex-wrap:wrap;align-items:center;gap:24px;justify-content:space-between;padding:32px}
+.end h2{margin:0 0 4px;font-size:24px;font-weight:600}
+.end p{margin:0;color:var(--mut)}
+.btn{display:inline-flex;align-items:center;gap:8px;border-radius:10px;padding:12px 20px;font-weight:600;font-size:15px;background:var(--fg);color:var(--bg);text-decoration:none;transition:opacity .15s var(--ease),transform .1s var(--ease)}
+.btn:hover{opacity:.9}
+.btn:active{transform:scale(.98)}
+footer{border-top:1px solid var(--line);padding-block:32px 72px;color:var(--dim);font-size:14px;display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between}
 footer a{color:var(--mut)}
 
-@media(max-width:820px){
-  .nav{display:none}
+@media (max-width:1100px){
+  .hero{grid-template-columns:1fr;min-height:0;gap:48px;padding-block:56px 72px}
+  h1{max-width:20ch}
+  .sh{grid-template-columns:1fr}
+  .map{grid-template-columns:1fr;gap:0;padding:20px}
+  .wire{width:1px;height:28px;margin-inline:auto}
+  .wire::after{display:none}
+  .lanes{margin-top:0}
+  .lane::before,.lane::after{display:none}
   .two{grid-template-columns:1fr}
-  .hero{padding:48px 0 18px}
-  .cmd{flex-direction:column}
-  .cmd .cp{border-inline-start:0;border-top:1px solid var(--line2);padding:12px}
-  .arw{flex-basis:100%;height:26px;transform:rotate(90deg)}
-  html[dir="rtl"] .arw{transform:rotate(90deg)}
-  .tg{grid-template-columns:1fr}
-  .tg .k{border-bottom:0;padding-bottom:0}
+  .saf{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+@media (max-width:820px){
+  .nav{display:none}
+  .groups,.faq,.saf{grid-template-columns:1fr}
+  .pl{columns:1}
+  .win-body{grid-template-columns:1fr}
+  .rail{display:none}
+  .row{grid-template-columns:1fr;gap:10px}
+  .row.hide-m{display:none}
+  .lane{grid-template-columns:1fr;gap:6px}
+  .bk{grid-template-columns:1fr}
+  .bk .k{padding-bottom:0;border-top:1px solid var(--line)}
+  .bk .v{border-top:0;padding-top:4px}
+  .bk>div:nth-child(2){border-top:0}
+  section{padding-block:64px}
+  .lede{font-size:17px}
+}
+@media (max-width:520px){
+  .cmd{flex-direction:column}
+  .cmd .cp{border-left:0;border-top:1px solid var(--line2);padding:12px}
+  .grp{padding:20px}
+  .grp-s,.it{padding-inline-start:0}
+  html[dir=rtl] .it{padding:14px 0}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
 </style>
 <!-- GoatCounter: privacy-friendly visit stats, counted per project -->
 <script>window.goatcounter={path:function(){return "/"+location.pathname.split("/")[1]+"/"}};</script>
 <script data-goatcounter="https://plus98.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </head>
 <body>
-
 <header>
   <div class="wrap topbar">
-    <div class="brand"><span class="logo">C</span><span>Smart-Caddy</span></div>
+    <a class="brand" href="#top" aria-label="Smart-Caddy">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="4" cy="12" r="1.6"/><path d="M5.6 12h5"/><path d="M10.6 12c3 0 3.5-6 7-6h2"/><path d="M10.6 12h9"/><path d="M10.6 12c3 0 3.5 6 7 6h2"/></svg>
+      <span>Smart-Caddy</span>
+    </a>
     <div class="spacer"></div>
     <nav class="nav">
       <a href="#features" data-i="navF">Features</a>
-      <a href="#targets" data-i="navT">Backends</a>
-      <a href="#xray" data-i="navX">Xray</a>
+      <a href="#port443" data-i="navX">Port 443</a>
+      <a href="#panel" data-i="navP">Panel</a>
       <a href="#commands" data-i="navC">Commands</a>
       <a href="#faq" data-i="navQ">FAQ</a>
     </nav>
-    <a class="ghbtn" id="gh" href="https://github.com/Plus98ir/Smart-Caddy" target="_blank" rel="noopener">GitHub</a>
-    <button class="langbtn" id="lang" type="button">فارسی</button>
+    <a class="hbtn" href="https://github.com/Plus98ir/Smart-Caddy" target="_blank" rel="noopener">GitHub</a>
+    <button class="hbtn lang" id="lang" type="button">فارسی</button>
   </div>
 </header>
 
-<div class="wrap">
-
+<main class="wrap" id="top">
   <!-- ================= HERO ================= -->
   <div class="hero">
-    <span class="tag"><span data-i="tag">One file · one command · Caddy does the rest</span></span>
-    <h1 data-i="h1">Give it a domain. It builds the reverse proxy.</h1>
-    <p class="lede" data-i="lede">A single bash script that manages Caddy for you: automatic TLS, a web panel, and it refuses to leave your server broken. It validates every change before applying it and rolls back if anything is wrong.</p>
-
-    <div class="inst">
-      <div class="instbar"><span data-i="instTitle">Install — always fetches the latest release</span></div>
+    <div>
+      <div class="status"><span class="dot" aria-hidden="true"></span><span id="ver">free and open source</span></div>
+      <h1 data-i="h1">Caddy and Xray on one port 443, run by one script</h1>
+      <p class="lede" data-i="lede"></p>
       <div class="cmd">
         <pre id="cmdtext">curl -fsSL https://github.com/Plus98ir/Smart-Caddy/releases/latest/download/smart_caddy.sh -o smart_caddy.sh &amp;&amp; <span class="p">sudo</span> bash smart_caddy.sh</pre>
         <button class="cp" id="copy" type="button" data-i="bCopy">Copy</button>
       </div>
-      <div class="hint" data-i="hint">Installs Caddy if it isn't there, then asks its way through the rest. Nothing is assumed about your server.</div>
+      <div class="under">
+        <span data-i="hint"></span>
+        <a href="https://github.com/Plus98ir/Smart-Caddy/releases" target="_blank" rel="noopener" data-i="relLink">What changed</a>
+      </div>
     </div>
+    <div class="win" aria-label="Smart-Caddy panel" id="pv"></div>
   </div>
 
   <!-- ================= FEATURES ================= -->
   <section id="features">
-    <h2 class="h2 center" data-i="fH">What it actually does</h2>
-    <p class="sub center" data-i="fS">Every item below is a thing the script does on its own — not a thing you configure.</p>
-    <div class="grid" id="fgrid"></div>
-  </section>
-
-  <!-- ================= TARGETS ================= -->
-  <section id="targets">
-    <h2 class="h2" data-i="tH">A backend is not only a port</h2>
-    <p class="sub" data-i="tS">The second argument to <code>add</code> can be any of these. The script works out which one it is.</p>
-    <div class="card"><div class="tg" id="tgrid"></div></div>
-  </section>
-
-  <!-- ================= XRAY ================= -->
-  <section id="xray">
-    <h2 class="h2" data-i="xH">Xray already owns :443? Fine.</h2>
-    <p class="sub" data-i="xS">On most servers port 443 is taken by Xray or x-ui, so a normal Caddy install simply refuses to start. With <code>--behind-xray</code>, Caddy listens on a free loopback port as plain HTTP with PROXY protocol and h2c, and the script prints the exact fallback row to paste into x-ui.</p>
-    <div class="card pad">
-      <div class="flow" id="flow"></div>
-      <p class="hint" style="text-align:start;margin-top:18px" data-i="xNote">Xray terminates TLS and routes by SNI, so your real visitor IP survives via PROXY protocol. The script reads Xray's own config to verify the fallback actually exists before telling you it works.</p>
+    <div class="sh">
+      <h2 class="h2" data-i="fH"></h2>
+      <p class="sub" data-i="fS"></p>
     </div>
+    <div class="groups" id="groups"></div>
+  </section>
+
+  <!-- ================= PORT 443 ================= -->
+  <section id="port443">
+    <div class="sh">
+      <h2 class="h2" data-i="mH"></h2>
+      <p class="sub" data-i="mS"></p>
+    </div>
+    <div class="card map" id="map"></div>
+    <div class="card mnote"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span data-i="mNote"></span></div>
+  </section>
+
+  <!-- ================= BACKENDS ================= -->
+  <section id="targets">
+    <div class="sh">
+      <h2 class="h2" data-i="tH"></h2>
+      <p class="sub" data-i="tS"></p>
+    </div>
+    <div class="card bk" id="tgrid"></div>
   </section>
 
   <!-- ================= PANEL ================= -->
   <section id="panel">
-    <h2 class="h2" data-i="pH">A web panel, if you want one</h2>
-    <p class="sub" data-i="pS">One command puts a real admin page on a domain of your choosing. It is a small Python service using only the standard library — no Node, no pip, nothing to keep updated.</p>
+    <div class="sh">
+      <h2 class="h2" data-i="pH"></h2>
+      <p class="sub" data-i="pS"></p>
+    </div>
     <div class="two">
-      <div class="card pad">
-        <ul class="pl" id="plist"></ul>
-      </div>
-      <div class="card pad">
-        <div class="cmd" style="border:0;background:transparent">
-          <pre style="padding:0"><span class="p">smart-caddy</span> panel caddy.example.com
+      <ul class="card pl" id="plist"></ul>
+      <div class="card term">
+        <pre><span class="p">smart-caddy</span> panel caddy.example.com
 <span class="p">smart-caddy</span> panel caddy.example.com --behind-xray
 <span class="p">smart-caddy</span> passwd
 <span class="p">smart-caddy</span> panel status</pre>
-        </div>
-        <p class="hint" style="text-align:start;margin-top:16px" data-i="pNote">The password is changed from the terminal, never from the web page — so losing access to the page never locks you out of the server.</p>
+        <p data-i="pNote"></p>
       </div>
     </div>
   </section>
 
   <!-- ================= SAFETY ================= -->
   <section id="safety">
-    <h2 class="h2" data-i="sH">Why it won't break your server</h2>
-    <p class="sub" data-i="sS">These are the guarantees, in the order they matter.</p>
+    <div class="sh">
+      <h2 class="h2" data-i="sH"></h2>
+      <p class="sub" data-i="sS"></p>
+    </div>
     <div class="saf" id="sgrid"></div>
   </section>
 
   <!-- ================= COMMANDS ================= -->
   <section id="commands">
-    <h2 class="h2" data-i="cH">Commands</h2>
-    <p class="sub" data-i="cS">The full set. Run <code>smart-caddy</code> with no arguments for the same list plus every option.</p>
-    <div class="tblwrap"><table>
+    <div class="sh">
+      <h2 class="h2" data-i="cH"></h2>
+      <p class="sub" data-i="cS"></p>
+    </div>
+    <div class="card tblwrap"><table>
       <thead><tr><th data-i="thC">command</th><th data-i="thD">what it does</th></tr></thead>
       <tbody id="ctbody"></tbody>
     </table></div>
@@ -260,179 +355,173 @@ footer a{color:var(--mut)}
 
   <!-- ================= FAQ ================= -->
   <section id="faq">
-    <h2 class="h2" data-i="qH">Questions</h2>
-    <p class="sub" data-i="qS">The ones that come up first.</p>
-    <div id="faqlist"></div>
+    <div class="sh">
+      <h2 class="h2" data-i="qH"></h2>
+      <p class="sub" data-i="qS"></p>
+    </div>
+    <div class="faq" id="faqlist"></div>
   </section>
 
   <section>
-    <div class="cta">
-      <h2 data-i="ctaH">One command and you're done</h2>
-      <p data-i="ctaS">Works on a single-IP VPS or a multi-IP server. Nothing is tailored to any particular setup.</p>
+    <div class="card end">
+      <div><h2 data-i="ctaH"></h2><p data-i="ctaS"></p></div>
       <a class="btn" href="https://github.com/Plus98ir/Smart-Caddy" target="_blank" rel="noopener" data-i="ctaB">Open on GitHub</a>
     </div>
   </section>
 
   <footer>
-    <div data-i="foot">Free and open source. Certificates are never deleted without asking.</div>
-    <div style="margin-top:8px"><a href="https://github.com/Plus98ir/Smart-Caddy" target="_blank" rel="noopener">github.com/Plus98ir/Smart-Caddy</a></div>
+    <div data-i="foot"></div>
+    <a href="https://github.com/Plus98ir/Smart-Caddy" target="_blank" rel="noopener">github.com/Plus98ir/Smart-Caddy</a>
   </footer>
-</div>
+</main>
 
 <script>
 "use strict";
-
 var ICON = {
-  bolt:'<path d="M13 2 4.5 13H10l-1 9 8.5-11H12l1-9z"/>',
-  lock:'<rect x="3.5" y="10" width="17" height="11" rx="2.5"/><path d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3"/>',
-  shield:'<path d="M12 3 4.5 6v6c0 4.4 3.1 7.9 7.5 9 4.4-1.1 7.5-4.6 7.5-9V6L12 3z"/><path d="M9 12.5l2.2 2.2L15.5 10"/>',
-  layers:'<path d="M12 3 3 7.5l9 4.5 9-4.5L12 3z"/><path d="M3 12.5 12 17l9-4.5"/><path d="M3 17.5 12 22l9-4.5"/>',
+  lock:'<rect x="4" y="10.5" width="16" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
+  split:'<circle cx="4" cy="12" r="1.6"/><path d="M5.6 12h5"/><path d="M10.6 12c3 0 3.5-6 7-6h2"/><path d="M10.6 12h9"/><path d="M10.6 12c3 0 3.5 6 7 6h2"/>',
   panel:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M8 9v11"/>',
-  split:'<path d="M4 6h5l5 6 5-6"/><path d="M4 18h5l5-6"/><circle cx="20" cy="6" r="1.6"/><circle cx="20" cy="18" r="1.6"/>',
   stetho:'<path d="M6 3v5a4.5 4.5 0 0 0 9 0V3"/><path d="M10.5 12.5v2a5 5 0 0 0 5 5 4 4 0 0 0 4-4v-2"/><circle cx="19.5" cy="9" r="2"/>',
-  refresh:'<path d="M20 11a8 8 0 0 0-13.5-4.5L4 9"/><path d="M4 5v4h4"/><path d="M4 13a8 8 0 0 0 13.5 4.5L20 15"/><path d="M20 19v-4h-4"/>',
-  route:'<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h6a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6"/>',
-  history:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>',
-  inbox:'<path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5 5h14l2 8v6H3v-6l2-8z"/>'
+  shield:'<path d="M12 3 4.5 6v6c0 4.4 3.1 7.9 7.5 9 4.4-1.1 7.5-4.6 7.5-9V6L12 3z"/><path d="M9 12.5l2.2 2.2L15.5 10"/>',
+  home:'<path d="M4 11 12 4l8 7"/><path d="M6 10v10h12V10"/>',
+  globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>',
+  plus:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+  log:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
+  file:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+  net:'<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-2h12v2"/>',
+  key:'<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3"/>',
+  box:'<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'
 };
+function ic(n, cls){ return '<svg class="ic' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + ICON[n] + '</svg>'; }
 
 var T = {
 en:{
-  navF:"Features", navT:"Backends", navX:"Xray", navC:"Commands", navQ:"FAQ",
-  tag:"One file · one command · Caddy does the rest",
-  h1:"Give it a domain. It builds the reverse proxy.",
-  lede:"A single bash script that manages Caddy for you: automatic TLS, a web panel, and it refuses to leave your server broken. It validates every change before applying it and rolls back if anything is wrong.",
-  instTitle:"Install — always fetches the latest release",
+  navF:"Features", navX:"Port 443", navP:"Panel", navC:"Commands", navQ:"FAQ",
+  verFree:"free and open source", verLatest:"latest release {0}",
+  h1:"Caddy and Xray on one port 443, run by one script",
+  lede:"Smart-Caddy sets up Caddy on your VPS and keeps it next to Xray and x-ui: sites with automatic certificates, panels and subscriptions behind Caddy, Reality on the same port 443. Every change is checked first and rolled back if it fails.",
   bCopy:"Copy", bCopied:"Copied",
-  hint:"Installs Caddy if it isn't there, then asks its way through the rest. Nothing is assumed about your server.",
+  hint:"Installs Caddy if needed, then asks its way through the rest",
+  relLink:"What changed",
 
-  fH:"What it actually does",
-  fS:"Every item below is a thing the script does on its own — not a thing you configure.",
-  f:[
-    ["bolt","One command, one file",
-     "A single self-contained script. No repo to clone, no dependencies to install, no config file to write by hand. The installer always pulls the latest release."],
-    ["lock","Certificates on autopilot",
-     "Caddy issues and renews every certificate by itself. The panel shows how many days each one has left and offers a one-click Renew that puts the old certificate back if anything fails. A certbot certificate that can no longer renew is flagged and handed to Caddy in one click."],
-    ["shield","Validated before it is applied",
-     "Every change is written, validated with caddy validate, and only then reloaded. A config that would not start is rolled back and the running server is untouched."],
-    ["layers","Ports, files, sites, redirects",
-     "A backend can be a port, a TLS-speaking local app, a machine on your LAN, a directory of files, another website, or a redirect. You do not tell it which — it works that out."],
-    ["panel","A real web panel",
-     "Add, edit and remove domains from a browser, with a proper login page and session cookies — not the browser's native credential popup. Passwords are changed from the terminal."],
-    ["split","Coexists with Xray on :443",
-     "Xray keeps port 443 and falls back to Caddy over loopback with PROXY protocol, so your visitors' real IP survives and both services run on one server."],
-    ["stetho","Diagnoses itself",
-     "doctor reports what is actually listening on :80 and :443, which blocks are missing bind, whether DNS points here, and which certificates exist. repair fixes permissions and reloads."],
-    ["refresh","Updates by content, not version string",
-     "update compares the installed script with the latest release byte for byte, so a re-uploaded release is still detected. Nothing changes if they are identical."],
-    ["inbox","Adopts the Caddy you already have",
-     "Sites written by hand into the Caddyfile are found and imported unchanged, byte for byte, so Caddy keeps serving exactly the same thing — but now they show up in the panel and can be edited."],
-    ["route","Several backends on one domain",
-     "Path routes send /dns-query/* to one service and the rest of the site to another — the layout a DNS-over-HTTPS server with an admin page needs, set up from the form."],
-    ["split","Works behind DNSGuard and other SNI proxies",
-     "When another program owns :80 and :443 and hands names to Caddy on loopback, sites are created behind it, bound to 127.0.0.1, and a new domain is registered with DNSGuard for you."],
-    ["history","An activity log with diffs",
-     "Every change from the panel or the terminal is recorded: who made it, when, what it printed, and a coloured diff of exactly which config lines changed."],
-    ["route","Xray configs behind Cloudflare",
-     "Send a secret path to an XHTTP or gRPC inbound (h2c) or to WebSocket / HTTPUpgrade, and the orange cloud hides your server's IP. The panel has a step-by-step guide for x-ui, Smart Caddy and Cloudflare."],
-    ["panel","Know which server you are on",
-     "Give every server a name, an icon - flags work - and a colour. They show in the browser tab, the favicon, the header and the sign-in page, so two panels side by side never get mixed up."],
-    ["shield","Reality on :443, kept in step by itself",
-     "Make a Reality inbound in x-ui on 127.0.0.1 and within a minute it shares port 443 with your sites, its share link says 443, and a changed SNI or a deleted inbound is followed automatically. Several Realities work side by side, one SNI each."],
-    ["split","Its own SNI router - no DNSGuard needed",
-     "On a server where Caddy holds :443 itself, one click adds the caddy-l4 module: Caddy routes :443 and :80 by name, a Reality SNI goes untouched to its inbound and everything else to your sites, real visitor IP included."],
-    ["refresh","Updates from the panel",
-     "Settings → Update compares the installed build with the latest release and installs it in a few seconds. Sites stay up; no SSH needed."],
-    ["route","The real visitor IP, even behind Cloudflare",
-     "Cloudflare's edges are trusted and CF-Connecting-IP is read from them only, so x-ui, Xray's gRPC and every app behind Caddy log the visitor - not Cloudflare - and nobody can fake it."]
+  pv:{tabs:["Overview","Sites","Add site","Certificates","Log","Settings"], title:"Sites", n:"4 sites", add:"Add site",
+      ssl:"SSL by Caddy · {0} days left", admin:"Admin panel", unbuf:"Unbuffered", ib:"x-ui inbound:",
+      warnTag:"will not connect", warn:"The inbound has TLS, but Caddy talks plain HTTP to it (it answers 400).",
+      fix:"Fix: https:// + Admin panel", direct:"Straight to Xray on 443", reality:"Reality · inbound #2",
+      sees:"A browser sees the real site it imitates",
+      names:["x-ui panel","CDN","Subscription",""]},
+
+  fH:"What it does on its own",
+  fS:"Each line below is something the script takes care of. You give it a domain and a backend; the rest is checked, written and kept up to date for you.",
+  g:[
+    ["lock","Sites and certificates","Caddy does the TLS, the script does the rest",[
+      ["One file, one command","A single self-contained script. The installer always fetches the latest release; nothing to clone and no config to write by hand."],
+      ["Certificates on their own","Caddy issues and renews every certificate. The panel shows the days left and a Renew that puts the old certificate back if it fails. A certbot certificate that can no longer renew is handed to Caddy in one click."],
+      ["Any kind of backend","A port, a local app with its own TLS, a machine on your LAN, a folder of files, another website or a redirect. It works out which one you gave it."],
+      ["Several backends on one domain","Path routes send /dns-query/* to one service and the rest of the site to another."],
+      ["Adopts the Caddy you have","Sites written by hand into the Caddyfile are imported unchanged, byte for byte, and become editable in the panel."]]],
+    ["split","Port 443, shared with Xray","Sites, Reality and Xray configs on the same port",[
+      ["Its own SNI router","One click adds the caddy-l4 module: Caddy splits :443 and :80 by name, a Reality name goes untouched to its inbound and everything else to your sites, with the real visitor IP."],
+      ["Reality on 443, kept in step","Make a Reality inbound in x-ui on 127.0.0.1 and within a minute it shares port 443, its share link says 443, and a changed SNI or a deleted inbound is followed by itself."],
+      ["Xray configs straight on 443","Pick a Reality or VLESS / Trojan TLS inbound from a list: it moves to loopback, its links say 443, and a browser opening that name gets a page you choose. Take off 443 is the way back."],
+      ["Behind Xray or DNSGuard","When another program already owns :443, Caddy runs behind it on loopback with PROXY protocol, and the fallback row for x-ui is printed for you."],
+      ["Configs behind Cloudflare","A secret path to an XHTTP or gRPC inbound (h2c) or to WebSocket / HTTPUpgrade, so the orange cloud hides your server's IP. The panel walks you through x-ui, Smart-Caddy and Cloudflare."]]],
+    ["panel","A panel that explains itself","English and Persian, every field described",[
+      ["Routes checked against x-ui","A route that goes to an x-ui inbound shows which inbound it is and warns when the two cannot connect: TLS on one side only, a path that does not match, Reality behind Caddy.","1.7.3"],
+      ["Filled in from x-ui","Panel port, base path and subscription are read from x-ui itself, nothing to type."],
+      ["Know which server you are on","A name, an icon (flags work) and a colour per server, in the tab, the favicon, the header and the sign-in page."],
+      ["Updates with a changelog","Settings, Update shows what the next version brings and installs it in a few seconds. Sites stay up, no SSH needed.","1.7.2"],
+      ["An activity log with diffs","Every change from the panel or the terminal: who, when, what it printed, and exactly which config lines changed."]]],
+    ["stetho","Finds and fixes problems","Before your users notice them",[
+      ["doctor","Checks ports, binds, DNS, certificates, x-ui behind Caddy and whether Cloudflare or ArvanCloud sits in front, and prints the command that fixes each problem."],
+      ["xui fix","Puts the x-ui panel and subscription on 127.0.0.1, clears certificate fields Caddy does not need and sets the Sub URI. A backup is made first."],
+      ["The real visitor IP, even behind Cloudflare","Only Cloudflare's own addresses are trusted for CF-Connecting-IP, so x-ui, Xray's gRPC and every app behind Caddy log the visitor and nobody can fake it."],
+      ["HTTP/3 where it can work","When another program holds UDP 443 (Hysteria, for example), Caddy keeps to HTTP/1.1 and HTTP/2 there instead of failing after a reboot."],
+      ["repair and fixbind","Fix file permissions, add a missing bind to a site block, and reload."]]]
   ],
+
+  mH:"One port 443, shared by name",
+  mS:"Caddy's own SNI router reads only the name a client asks for and hands the connection on before any TLS is opened. Your sites, a Reality inbound and an Xray TLS inbound all answer on 443, each with the real visitor IP.",
+  map:{inT:"Client", inD:"browser or Xray app, port 443", rT:"Caddy · SNI router", rD:"caddy-l4, reads the name only",
+       lanes:[["panel.example.com","Caddy site","TLS and certificate by Caddy, then your app or x-ui panel",1],
+              ["www.speedtest.net","Xray · Reality","passed through untouched to the inbound on 127.0.0.1",0],
+              ["vless.example.com","Xray · VLESS TLS","Xray clients connect; a browser falls back to a Caddy page you pick",0]]},
+  mNote:"Xray or DNSGuard already on :443? Then Caddy sits behind it on loopback with PROXY protocol (--behind-xray), and the script reads Xray's own config to check that the fallback really exists.",
 
   tH:"A backend is not only a port",
-  tS:"The second argument to add can be any of these. The script works out which one it is.",
+  tS:"The second argument to add, or the Backend field in the panel, can be any of these. The script works out which one it is.",
   t:[
-    ["54321","A port on this machine."],
-    ["127.0.0.1:54321","The same thing, spelled out."],
-    ["https://127.0.0.1:27389","A local app that serves TLS itself — pair it with --insecure for a self-signed backend."],
-    ["10.0.0.5:9000","A service on another machine on your network."],
-    ["/var/www/mysite","Serve files straight from a directory. No application needed."],
-    ["example.com","Proxy through to somebody else's site, with the Host header set to that name."],
-    ["redirect:https://x.com","Send visitors there instead of proxying."],
-    ["h2c://127.0.0.1:3103","An Xray XHTTP or gRPC inbound: cleartext HTTP/2, streamed without buffering - for configs behind Cloudflare."]
-  ],
-
-  xH:"Xray already owns :443? Fine.",
-  xS:"On most servers port 443 is taken by Xray or x-ui, so a normal Caddy install simply refuses to start. With --behind-xray, Caddy listens on a free loopback port as plain HTTP with PROXY protocol and h2c, and the script prints the exact fallback row to paste into x-ui.",
-  xNote:"Xray terminates TLS and routes by SNI, so your real visitor IP survives via PROXY protocol. The script reads Xray's own config to verify the fallback actually exists before telling you it works.",
-  flow:[
-    ["Visitor","browser, HTTPS"],
-    ["Xray :443","terminates TLS, routes by SNI"],
-    ["Caddy","loopback port, h2c + PROXY protocol",1],
-    ["Your app","panel, site, files"]
+    ["54321","A port on this machine"],
+    ["127.0.0.1:54321","The same thing, spelled out"],
+    ["https://127.0.0.1:27389","A local app that serves TLS itself; with Admin panel ticked a self-signed certificate is accepted"],
+    ["10.0.0.5:9000","A service on another machine on your network"],
+    ["/var/www/mysite","Files served straight from a folder, no application needed"],
+    ["example.com","Proxy through to somebody else's site, with the Host header set to that name"],
+    ["redirect:https://x.com","Send visitors there instead of proxying"],
+    ["h2c://127.0.0.1:3103","An Xray XHTTP or gRPC inbound: cleartext HTTP/2, streamed without buffering"]
   ],
 
   pH:"A web panel, if you want one",
-  pS:"One command puts a real admin page on a domain of your choosing. It is a small Python service using only the standard library — no Node, no pip, nothing to keep updated.",
+  pS:"One command puts the panel on a domain of your choosing. It is a small Python service using only the standard library: no Node, no pip, nothing extra to keep updated.",
   p:[
-    "A dark frosted-glass interface in tabs, each with a title and an explanation",
+    "Add, edit and remove sites in a form, every field explained",
     "Persian and English, with a language switch",
-    "Server identity: a name, icon and colour per server in the tab, favicon and header",
-    "A Cloudflare CDN guide and an XHTTP / gRPC route type for configs behind the orange cloud",
-    "A login page with sessions, not the browser's credential popup",
-    "Add, edit and remove domains without touching a config file — every field explained",
-    "Path routes, SSL source and the admin-panel preset right in the form",
     "Days of SSL left for every domain, with a one-click Renew",
+    "Path routes as ticks: Web / Sub, WebSocket / HTTPUpgrade, XHTTP / gRPC",
+    "Each route to x-ui shows its inbound and what does not fit",
+    "Fill in from x-ui: panel port, base path and subscription",
+    "A Reality tab: every x-ui Reality, on 443 or not",
     "Edit any site's raw config, validated and rolled back if rejected",
     "Imports sites found in your Caddyfile with one click",
-    "An activity log at the bottom: every change, with its diff",
     "Shows what is really listening on :80 and :443 right now",
-    "Runs diagnostics and the bind repair from the page",
-    "Auto-detects when Xray holds :443 and ticks Behind Xray for you",
-    "A Reality tab: every x-ui Reality, on :443 or not, kept in step automatically",
-    "Fill in from x-ui: panel port, base path and subscription read from x-ui, nothing to type",
-    "Route types as ticks (Web / Sub, WebSocket / HTTPUpgrade, XHTTP / gRPC); / and * added for you",
-    "A name for every site - main panel link, subscription, modem, camera",
-    "Edit always opens the form; lines it does not know are kept as they are",
-    "Update to the latest release from Settings",
-    "Brute-force throttling with exponential backoff",
-    "Password changes happen in the terminal, never over the web"
+    "Diagnostics and the bind repair from the page",
+    "Update from Settings, with what each version changed",
+    "A sign-in page with sessions and brute-force throttling",
+    "A name, icon and colour per server"
   ],
-  pNote:"The password is changed from the terminal, never from the web page — so losing access to the page never locks you out of the server.",
+  pNote:"The password is changed in the terminal, never from the web page, so losing the page never locks you out of the server.",
 
   sH:"Why it won't break your server",
   sS:"These are the guarantees, in the order they matter.",
   s:[
-    ["Rollback on failure","If the new config does not validate, or the reload fails, the file is removed and Caddy keeps running the config it already had."],
-    ["Permissions preserved","Config files are edited in place instead of being replaced, so ownership and mode never change under you — a mistake that locks Caddy out of its own files."],
-    ["Certificates never left to rot","Caddy renews every certificate itself; a certbot one that cannot renew here is flagged by doctor. Renew sets the current certificate aside and restores it if no new one arrives. Deleting one is a separate, explicit command."],
-    ["Multi-IP aware","On a server with several addresses, every site block gets an explicit bind, so Caddy never grabs 0.0.0.0 and collides with another service."],
-    ["Nothing is hardcoded","No IP, domain, port or path is baked in. The same script runs on a one-IP VPS and on a multi-IP box."],
-    ["Uninstall leaves the certs","Removing the integration does not touch your certificates or Caddy itself."]
+    ["undo","Rollback on failure","If the new config does not validate, or the reload fails, the change is undone and Caddy keeps running what it already had."],
+    ["file","Permissions preserved","Config files are edited in place instead of replaced, so their owner and mode never change under you."],
+    ["lock","Certificates never left to rot","Renew sets the current certificate aside and restores it if no new one arrives. Deleting one is a separate, explicit command."],
+    ["net","Multi-IP aware","On a server with several addresses every site gets an explicit bind, so Caddy never grabs 0.0.0.0 and collides with another service."],
+    ["key","Nothing is hardcoded","No IP, domain, port or path is baked in. The same script runs on a one-IP VPS and on a multi-IP box."],
+    ["box","Uninstall leaves the certificates","Removing the integration touches neither your certificates nor Caddy itself."]
   ],
 
   cH:"Commands",
-  cS:"The full set. Run smart-caddy with no arguments for the same list plus every option.",
+  cS:"Run smart-caddy with no arguments for the same list with every option.",
   thC:"command", thD:"what it does",
   c:[
-    ["setup","Installs Caddy if needed, then asks its way through the whole setup."],
-    ["install","Just the system wiring — takes --ip and --email."],
-    ["add &lt;domain&gt; &lt;target&gt;","Adds a domain with automatic TLS."],
-    ["del &lt;domain&gt;","Removes a domain. --keep-cert or --purge-cert decides the certificate."],
-    ["del-cert &lt;domain&gt;","Removes only the certificate."],
-    ["list","Lists domains, backends and certificates."],
-    ["import [domain]","Adopts sites written into the Caddyfile, unchanged. --replace keeps the Caddyfile copy of a domain defined twice."],
-    ["put &lt;domain&gt; &lt;file&gt;","Replaces a site's config with your own text — validated, rolled back if rejected."],
-    ["cert &lt;domain&gt; caddy","Hands a site's certificate to Caddy, which issues and renews it itself."],
-    ["renew &lt;domain&gt;","Gets a fresh certificate now; the old one returns if it fails."],
-    ["panel &lt;domain&gt;","Installs the web panel there. --behind-xray for an Xray fallback."],
-    ["panel status | remove","Checks or removes the web panel."],
-    ["passwd","Changes the panel password from the terminal."],
-    ["update [--force]","Fetches and installs the latest release (also a button in the panel)."],
-    ["reality [sync | on443 &lt;id&gt;]","x-ui Reality inbounds on :443: status, sync now, or move one there."],
-    ["sni enable | disable","Caddy's own SNI router (caddy-l4) for servers without DNSGuard."],
-    ["doctor","Full diagnostic: ports, binds, DNS, certificates, services."],
-    ["fixbind","Adds a missing bind to any site block that needs one."],
-    ["repair","Fixes file permissions and reloads."],
-    ["uninstall","Removes the integration. Certificates are kept."]
+    ["setup","Installs Caddy if needed, then asks its way through the whole setup"],
+    ["install","Just the system wiring, takes --ip and --email"],
+    ["add &lt;domain&gt; &lt;target&gt;","Adds a domain with automatic TLS"],
+    ["del &lt;domain&gt;","Removes a domain; --keep-cert or --purge-cert decides the certificate"],
+    ["del-cert &lt;domain&gt;","Removes only the certificate"],
+    ["list","Lists domains, backends and certificates"],
+    ["import [domain]","Adopts sites written into the Caddyfile, unchanged"],
+    ["put &lt;domain&gt; &lt;file&gt;","Replaces a site's config with your own text, validated and rolled back if rejected"],
+    ["cert &lt;domain&gt; caddy","Hands a site's certificate to Caddy, which issues and renews it itself"],
+    ["renew &lt;domain&gt;","Gets a fresh certificate now; the old one returns if it fails"],
+    ["panel &lt;domain&gt;","Installs the web panel there; --behind-xray for an Xray fallback"],
+    ["panel status | remove","Checks or removes the web panel"],
+    ["passwd","Changes the panel password from the terminal"],
+    ["update [--force]","Fetches and installs the latest release (also a button in the panel)"],
+    ["sni enable | disable","Caddy's own SNI router (caddy-l4) for servers without DNSGuard"],
+    ["reality [sync]","x-ui Reality inbounds and whether they share :443; sync does it now"],
+    ["reality on443 &lt;id&gt;","Puts a Reality or TLS inbound on :443: loopback, router line, :443 links, browser fallback"],
+    ["reality off443 &lt;id&gt;","The way back: off the router, its own port again (backup first)"],
+    ["xui check | fix","x-ui panel and subscription behind Caddy: check, or fix (backup first)"],
+    ["doctor","Full diagnostic: ports, binds, DNS, certificates, x-ui, services"],
+    ["fixbind","Adds a missing bind to any site block that needs one"],
+    ["repair","Fixes file permissions and reloads"],
+    ["uninstall","Removes the integration; certificates are kept"]
   ],
 
   qH:"Questions", qS:"The ones that come up first.",
@@ -440,253 +529,287 @@ en:{
     ["Will it break what is already running on my server?",
      "It is built not to. Every change is validated before it is applied and rolled back if it fails, so a bad config never reaches the running server. If port 443 is already taken it says so instead of failing to start, and --behind-xray is there for exactly that case."],
     ["I already have certbot certificates. Will it request new ones?",
-     "Not unless you want it. Caddy is the recommended choice: it issues and renews certificates itself. But once Caddy holds port 80, certbot's standalone and nginx modes cannot renew anymore — doctor warns about it, and cert <domain> caddy (or one click in the panel) hands the certificate to Caddy without downtime."],
+     "Not unless you want it. Caddy is the recommended choice: it issues and renews certificates itself. Once Caddy holds port 80, certbot's standalone and nginx modes cannot renew anymore; doctor warns about it, and cert <domain> caddy (or one click in the panel) hands the certificate to Caddy without downtime."],
+    ["Can Reality and my sites both use port 443?",
+     "Yes. With the SNI router on, Caddy reads the name each client asks for: a Reality name goes untouched to its x-ui inbound, everything else to your sites. Several Realities can share 443, one name each."],
+    ["My x-ui config behind Caddy does not connect. Why?",
+     "Usually the route and the inbound disagree: an inbound with TLS behind a plain backend answers 400, https:// to an inbound without TLS gives 502, or the paths differ. The Sites list marks such a route and says which side to change."],
     ["What happens to my certificates when I remove a domain?",
      "Nothing, unless you say so. del asks, and --keep-cert or --purge-cert answers in advance. del-cert exists separately for when you only want the certificate gone."],
-    ["Does it work on a server with one IP address?",
-     "Yes. It detects how many addresses the machine has and only adds explicit bind lines when that is actually needed."],
     ["Is the web panel required?",
      "No. Everything the panel does is available as a command. Install the panel only if you want a browser interface."],
     ["How do I update it?",
-     "In the panel: Settings → Update. Or smart-caddy update in the terminal. Both compare the installed script with the latest release by content, so a re-uploaded release is still detected as a change."],
+     "In the panel: Settings, Update, which also shows what the new version changes. Or smart-caddy update in the terminal. Both compare the installed script with the latest release by content."],
     ["Does it touch my existing Caddyfile?",
-     "It appends an import line for its own sites directory and otherwise leaves your blocks alone. Each domain it manages lives in its own file. If you want your existing sites in the panel, import moves them into that directory unchanged, after a backup."]
+     "It adds an import line for its own sites folder and otherwise leaves your blocks alone. Each domain it manages lives in its own file. If you want your existing sites in the panel, import moves them there unchanged, after a backup."]
   ],
 
-  ctaH:"One command and you're done",
-  ctaS:"Works on a single-IP VPS or a multi-IP server. Nothing is tailored to any particular setup.",
+  ctaH:"One command to start",
+  ctaS:"Works on a single-IP VPS or a multi-IP server. Nothing is tailored to one particular setup.",
   ctaB:"Open on GitHub",
   foot:"Free and open source. Certificates are never deleted without asking."
 },
 fa:{
-  navF:"ویژگی‌ها", navT:"مقصدها", navX:"ایکس‌ری", navC:"دستورها", navQ:"سؤال‌ها",
-  tag:"یک فایل · یک دستور · بقیه‌اش کار Caddy است",
-  h1:"دامنه را بده، پروکسی را خودش می‌سازد.",
-  lede:"یک اسکریپت bash که Caddy را برایت مدیریت می‌کند: گرفتن خودکار SSL، پنل وب، و سروری که خراب رها نمی‌شود. هر تغییر قبل از اعمال شدن اعتبارسنجی می‌شود و اگر ایراد داشت، برمی‌گردد.",
-  instTitle:"نصب — همیشه آخرین نسخه را می‌گیرد",
+  navF:"ویژگی‌ها", navX:"پورت 443", navP:"پنل", navC:"دستورها", navQ:"سؤال‌ها",
+  verFree:"رایگان و متن‌باز", verLatest:"آخرین نسخه {0}",
+  h1:"Caddy و Xray روی یک پورت 443، با یک اسکریپت",
+  lede:"Smart-Caddy روی VPS تو Caddy را راه می‌اندازد و کنار Xray و x-ui نگهش می‌دارد: سایت با گواهی خودکار، پنل و ساب پشت Caddy، و Reality روی همان پورت 443. هر تغییر اول بررسی می‌شود و اگر ایراد داشت برمی‌گردد.",
   bCopy:"کپی", bCopied:"کپی شد",
-  hint:"اگر Caddy نصب نباشد نصبش می‌کند، بعد بقیهٔ کار را با پرسیدن جلو می‌برد. هیچ فرضی دربارهٔ سرور تو نمی‌گیرد.",
+  hint:"اگر Caddy نصب نباشد نصبش می‌کند، بعد بقیه را با پرسیدن جلو می‌برد",
+  relLink:"چه چیزهایی عوض شده",
 
-  fH:"دقیقاً چه کاری می‌کند",
-  fS:"هر مورد زیر کاری است که خودِ اسکریپت انجام می‌دهد — نه چیزی که تو باید تنظیم کنی.",
-  f:[
-    ["bolt","یک دستور، یک فایل",
-     "یک اسکریپت کامل و خودبسنده. نه ریپویی برای clone، نه وابستگی‌ای برای نصب، نه فایل کانفیگی که دستی بنویسی. نصب‌کننده همیشه آخرین نسخه را می‌آورد."],
-    ["lock","گواهی‌ها کاملاً خودکار",
-     "Caddy همهٔ گواهی‌ها را خودش می‌گیرد و تمدید می‌کند. پنل نشان می‌دهد هر گواهی چند روز دیگر وقت دارد و دکمهٔ تمدید تک‌کلیکی دارد که اگر چیزی خراب شود گواهی قبلی را برمی‌گرداند. گواهی certbot که دیگر تمدید نمی‌شود اعلام می‌شود و با یک کلیک به Caddy سپرده می‌شود."],
-    ["shield","قبل از اعمال، اعتبارسنجی",
-     "هر تغییر نوشته می‌شود، با caddy validate بررسی می‌شود و تنها بعد از آن reload می‌شود. کانفیگی که بالا نمی‌آمد برگردانده می‌شود و سرویسِ در حال اجرا دست‌نخورده می‌ماند."],
-    ["layers","پورت، فایل، سایت، ریدایرکت",
-     "مقصد می‌تواند یک پورت باشد، یک اپ لوکال که خودش TLS می‌دهد، یک ماشین دیگر در شبکه، یک پوشهٔ فایل، سایت شخص دیگری، یا یک ریدایرکت. لازم نیست بگویی کدام است — خودش تشخیص می‌دهد."],
-    ["panel","پنل وب واقعی",
-     "افزودن، ویرایش و حذف دامنه از مرورگر، با صفحهٔ ورود درست و کوکی نشست — نه پنجرهٔ رمز خود مرورگر. تغییر رمز از ترمینال انجام می‌شود."],
-    ["split","همزیستی با ایکس‌ری روی ۴۴۳",
-     "ایکس‌ری پورت ۴۴۳ را نگه می‌دارد و روی لوپ‌بک با PROXY protocol به Caddy fallback می‌دهد، پس آی‌پی واقعی بازدیدکننده حفظ می‌شود و هر دو سرویس روی یک سرور کار می‌کنند."],
-    ["stetho","خودش را عیب‌یابی می‌کند",
-     "دستور doctor می‌گوید واقعاً چه چیزی روی ۸۰ و ۴۴۳ گوش می‌دهد، کدام بلاک bind ندارد، آیا DNS به اینجا اشاره می‌کند و چه گواهی‌هایی موجودند. دستور repair دسترسی فایل‌ها را درست می‌کند و reload می‌زند."],
-    ["refresh","آپدیت بر اساس محتوا، نه شمارهٔ نسخه",
-     "دستور update اسکریپت نصب‌شده را بایت‌به‌بایت با آخرین نسخه مقایسه می‌کند، پس ریلیزی که دوباره آپلود شده هم تشخیص داده می‌شود. اگر یکی باشند، چیزی عوض نمی‌شود."],
-    ["inbox","Caddy فعلی‌ات را می‌پذیرد",
-     "سایت‌هایی که دستی در Caddyfile نوشته شده‌اند پیدا و بدون هیچ تغییری، بایت‌به‌بایت، وارد می‌شوند؛ Caddy دقیقاً همان را سرو می‌کند، ولی حالا در پنل دیده و ویرایش می‌شوند."],
-    ["route","چند مقصد روی یک دامنه",
-     "مسیرها /dns-query/* را به یک سرویس و بقیهٔ سایت را به سرویس دیگر می‌فرستند — همان چیدمانی که یک سرور DNS-over-HTTPS با صفحهٔ مدیریت لازم دارد، از داخل فرم."],
-    ["split","پشت DNSGuard و SNI proxyهای دیگر",
-     "وقتی برنامهٔ دیگری پورت‌های ۸۰ و ۴۴۳ را دارد و دامنه‌ها را روی loopback به Caddy می‌دهد، سایت‌ها پشت آن روی 127.0.0.1 ساخته می‌شوند و دامنهٔ جدید خودکار در DNSGuard ثبت می‌شود."],
-    ["history","گزارش تغییرات با diff",
-     "هر تغییر از پنل یا ترمینال ثبت می‌شود: چه کسی، کی، چه خروجی‌ای داشت، و diff رنگی دقیقاً همان خطوطی از کانفیگ که عوض شد."],
-    ["route","کانفیگ‌های Xray پشت Cloudflare",
-     "یک مسیر مخفی را به اینباند XHTTP یا gRPC (h2c) یا WebSocket / HTTPUpgrade بفرست تا ابر نارنجی IP سرورت را مخفی کند. پنل برای x-ui، Smart Caddy و Cloudflare راهنمای قدم‌به‌قدم دارد."],
-    ["panel","همیشه بدان روی کدام سرور هستی",
-     "برای هر سرور یک نام، یک آیکون - پرچم هم می‌شود - و یک رنگ بگذار. در تب مرورگر، favicon، بالای پنل و صفحهٔ ورود دیده می‌شوند تا دو پنل کنار هم هیچ‌وقت قاطی نشوند."],
-    ["shield","ریالیتی روی 443، خودکار و همگام",
-     "یک اینباند ریالیتی در x-ui روی 127.0.0.1 بساز؛ حداکثر یک دقیقه بعد پورت 443 را با سایت‌هایت شریک می‌شود، لینک اشتراکش 443 می‌شود و اگر SNI را عوض کنی یا اینباند را پاک کنی، خودش دنبال می‌کند. چند ریالیتی کنار هم کار می‌کنند، هر کدام با SNI خودش."],
-    ["split","مسیریاب SNI خودش - بدون نیاز به DNSGuard",
-     "روی سروری که خود Caddy پورت 443 را دارد، با یک کلیک ماژول caddy-l4 اضافه می‌شود: Caddy پورت‌های 443 و 80 را از روی اسم پخش می‌کند؛ SNI ریالیتی دست‌نخورده به اینباندش می‌رود و بقیه با IP واقعی بازدیدکننده به سایت‌ها."],
-    ["refresh","به‌روزرسانی از داخل پنل",
-     "تنظیمات ← به‌روزرسانی، نسخهٔ نصب‌شده را با آخرین ریلیز مقایسه می‌کند و در چند ثانیه نصبش می‌کند. سایت‌ها روشن می‌مانند و SSH لازم نیست."],
-    ["route","IP واقعی بازدیدکننده، حتی پشت Cloudflare",
-     "فقط به سرورهای Cloudflare اعتماد می‌شود و CF-Connecting-IP فقط از آن‌ها خوانده می‌شود؛ پس x-ui، gRPC در Xray و هر برنامهٔ پشت Caddy خود کاربر را ثبت می‌کنند نه Cloudflare را، و کسی نمی‌تواند جعلش کند."]
+  pv:{tabs:["نمای کلی","سایت‌ها","افزودن سایت","گواهی‌ها","گزارش","تنظیمات"], title:"سایت‌ها", n:"4 سایت", add:"افزودن سایت",
+      ssl:"SSL توسط Caddy · {0} روز مانده", admin:"پنل مدیریتی", unbuf:"بدون بافر", ib:"اینباند x-ui:",
+      warnTag:"وصل نمی‌شود", warn:"اینباند روی TLS است، ولی Caddy با HTTP ساده به آن وصل می‌شود (جواب 400).",
+      fix:"درست کن: https:// + تیک پنل مدیریتی", direct:"مستقیم به Xray روی 443", reality:"Reality · اینباند #2",
+      sees:"مرورگر همان سایت واقعی را می‌بیند که از آن تقلید می‌شود",
+      names:["پنل x-ui","CDN","ساب",""]},
+
+  fH:"کارهایی که خودش انجام می‌دهد",
+  fS:"هر خط زیر کاری است که اسکریپت خودش انجام می‌دهد. تو دامنه و مقصد را می‌دهی؛ بقیه بررسی، نوشته و به‌روز نگه داشته می‌شود.",
+  g:[
+    ["lock","سایت‌ها و گواهی‌ها","TLS با Caddy، بقیه با اسکریپت",[
+      ["یک فایل، یک دستور","یک اسکریپت کامل و خودبسنده. نصب‌کننده همیشه آخرین نسخه را می‌آورد؛ نه چیزی برای clone، نه کانفیگی که دستی بنویسی."],
+      ["گواهی‌ها خودکار","Caddy همهٔ گواهی‌ها را خودش می‌گیرد و تمدید می‌کند. پنل روزهای باقی‌مانده را نشان می‌دهد و دکمهٔ تمدیدش اگر کار خراب شود گواهی قبلی را برمی‌گرداند. گواهی certbot که دیگر تمدید نمی‌شود با یک کلیک به Caddy سپرده می‌شود."],
+      ["هر نوع مقصد","یک پورت، اپ لوکالی که خودش TLS دارد، ماشینی در شبکه، پوشهٔ فایل، سایت دیگر یا ریدایرکت. خودش تشخیص می‌دهد کدام را داده‌ای."],
+      ["چند مقصد روی یک دامنه","مسیرها /dns-query/* را به یک سرویس و بقیهٔ سایت را به سرویس دیگر می‌فرستند."],
+      ["Caddy فعلی‌ات را می‌پذیرد","سایت‌هایی که دستی در Caddyfile نوشته شده‌اند بدون تغییر، بایت‌به‌بایت، وارد می‌شوند و در پنل قابل ویرایش می‌شوند."]]],
+    ["split","پورت 443، مشترک با Xray","سایت، Reality و کانفیگ Xray روی یک پورت",[
+      ["مسیریاب SNI خودش","با یک کلیک ماژول caddy-l4 اضافه می‌شود: Caddy پورت‌های 443 و 80 را از روی اسم پخش می‌کند؛ اسم Reality دست‌نخورده به اینباندش می‌رود و بقیه با IP واقعی بازدیدکننده به سایت‌ها."],
+      ["Reality روی 443، همیشه همگام","یک اینباند Reality در x-ui روی 127.0.0.1 بساز؛ حداکثر یک دقیقه بعد روی 443 است، لینکش 443 می‌شود و اگر SNI را عوض کنی یا اینباند را پاک کنی، خودش دنبال می‌کند."],
+      ["کانفیگ Xray مستقیم روی 443","یک اینباند Reality یا VLESS / Trojan با TLS را از لیست انتخاب کن: روی loopback می‌رود، لینک‌هایش 443 می‌شوند و مرورگری که آن اسم را باز کند صفحه‌ای را می‌بیند که تو انتخاب کرده‌ای. «برداشتن از 443» راه برگشت است."],
+      ["پشت Xray یا DNSGuard","وقتی برنامهٔ دیگری پورت 443 را دارد، Caddy پشت آن روی loopback با PROXY protocol کار می‌کند و ردیف fallback برای x-ui برایت چاپ می‌شود."],
+      ["کانفیگ‌های پشت Cloudflare","یک مسیر مخفی به اینباند XHTTP یا gRPC (h2c) یا WebSocket / HTTPUpgrade، تا ابر نارنجی IP سرورت را پنهان کند. پنل قدم‌به‌قدم x-ui، Smart-Caddy و Cloudflare را توضیح می‌دهد."]]],
+    ["panel","پنلی که خودش توضیح می‌دهد","فارسی و انگلیسی، با توضیح هر فیلد",[
+      ["بررسی مسیرها با x-ui","مسیری که به یک اینباند x-ui می‌رود نشان می‌دهد کدام اینباند است و اگر به هم وصل نشوند هشدار می‌دهد: TLS فقط در یک طرف، path ناجور، یا Reality پشت Caddy.","1.7.3"],
+      ["پر کردن از روی x-ui","پورت پنل، مسیر پایه و ساب از خود x-ui خوانده می‌شوند؛ لازم نیست چیزی تایپ کنی."],
+      ["همیشه بدان روی کدام سروری","برای هر سرور یک نام، یک آیکون (پرچم هم می‌شود) و یک رنگ؛ در تب مرورگر، favicon، بالای پنل و صفحهٔ ورود."],
+      ["آپدیت با فهرست تغییرات","تنظیمات، به‌روزرسانی نشان می‌دهد نسخهٔ بعد چه چیزی می‌آورد و در چند ثانیه نصبش می‌کند. سایت‌ها روشن می‌مانند و SSH لازم نیست.","1.7.2"],
+      ["گزارش تغییرات با diff","هر تغییر از پنل یا ترمینال: چه کسی، کی، چه خروجی‌ای داد، و دقیقاً کدام خطوط کانفیگ عوض شد."]]],
+    ["stetho","مشکل را پیدا و درست می‌کند","قبل از این‌که کاربرهایت بفهمند",[
+      ["doctor","پورت‌ها، bindها، DNS، گواهی‌ها، x-ui پشت Caddy و این‌که Cloudflare یا ArvanCloud جلوی سایت است را بررسی می‌کند و برای هر مشکل دستور درست کردنش را می‌نویسد."],
+      ["xui fix","پنل و ساب x-ui را روی 127.0.0.1 می‌برد، فیلدهای گواهی‌ای را که Caddy لازم ندارد خالی می‌کند و Sub URI را تنظیم می‌کند. اول پشتیبان می‌گیرد."],
+      ["IP واقعی بازدیدکننده، حتی پشت Cloudflare","فقط آدرس‌های خود Cloudflare برای CF-Connecting-IP معتبرند؛ پس x-ui، gRPC در Xray و هر برنامهٔ پشت Caddy خود کاربر را ثبت می‌کنند و کسی نمی‌تواند جعلش کند."],
+      ["HTTP/3 فقط جایی که کار می‌کند","وقتی برنامهٔ دیگری (مثلاً Hysteria) پورت UDP 443 را دارد، Caddy آنجا روی HTTP/1.1 و HTTP/2 می‌ماند تا بعد از ریبوت از کار نیفتد."],
+      ["repair و fixbind","دسترسی فایل‌ها را درست می‌کند، bind جاافتاده را به بلاک سایت اضافه می‌کند و reload می‌زند."]]]
   ],
+
+  mH:"یک پورت 443، تقسیم‌شده با اسم",
+  mS:"مسیریاب SNI خود Caddy فقط اسمی را که کلاینت می‌خواهد می‌خواند و اتصال را قبل از باز شدن TLS به مقصدش می‌دهد. سایت‌ها، اینباند Reality و اینباند TLS در Xray همه روی 443 جواب می‌دهند، هر کدام با IP واقعی بازدیدکننده.",
+  map:{inT:"کلاینت", inD:"مرورگر یا برنامهٔ Xray، پورت 443", rT:"Caddy · مسیریاب SNI", rD:"caddy-l4، فقط اسم را می‌خواند",
+       lanes:[["panel.example.com","سایت Caddy","TLS و گواهی با Caddy، بعد برنامهٔ تو یا پنل x-ui",1],
+              ["www.speedtest.net","Xray · Reality","دست‌نخورده به اینباند روی 127.0.0.1",0],
+              ["vless.example.com","Xray · VLESS TLS","کلاینت‌های Xray وصل می‌شوند؛ مرورگر به صفحه‌ای از Caddy که انتخاب کرده‌ای برمی‌گردد",0]]},
+  mNote:"Xray یا DNSGuard از قبل روی 443 است؟ آن وقت Caddy پشت آن روی loopback با PROXY protocol می‌نشیند (--behind-xray) و اسکریپت کانفیگ خود Xray را می‌خواند تا مطمئن شود fallback واقعاً وجود دارد.",
 
   tH:"مقصد فقط پورت نیست",
-  tS:"آرگومان دوم دستور add می‌تواند هر یک از این‌ها باشد. اسکریپت خودش تشخیص می‌دهد کدام است.",
+  tS:"آرگومان دوم دستور add، یا فیلد مقصد در پنل، می‌تواند هر یک از این‌ها باشد. اسکریپت خودش تشخیص می‌دهد کدام است.",
   t:[
-    ["54321","یک پورت روی همین ماشین."],
-    ["127.0.0.1:54321","همان، با نوشتار کامل."],
-    ["https://127.0.0.1:27389","اپ لوکالی که خودش TLS می‌دهد — برای بک‌اند self-signed همراه --insecure."],
-    ["10.0.0.5:9000","سرویسی روی ماشینی دیگر در شبکهٔ تو."],
-    ["/var/www/mysite","سرو کردن فایل‌ها مستقیم از یک پوشه. هیچ اپلیکیشنی لازم نیست."],
-    ["example.com","پروکسی کردن به سایت شخص دیگر، با هدر Host برابر همان نام."],
-    ["redirect:https://x.com","فرستادن بازدیدکننده به آن آدرس، بدون پروکسی."],
-    ["h2c://127.0.0.1:3103","اینباند XHTTP یا gRPC در Xray: HTTP/2 بدون رمز، استریم بدون بافر - برای کانفیگ‌های پشت Cloudflare."]
-  ],
-
-  xH:"ایکس‌ری پورت ۴۴۳ را گرفته؟ مشکلی نیست.",
-  xS:"روی بیشتر سرورها پورت ۴۴۳ در اختیار ایکس‌ری یا x-ui است، پس نصب معمولی Caddy اصلاً بالا نمی‌آید. با --behind-xray، کدی روی یک پورت آزاد لوپ‌بک به‌صورت HTTP ساده با PROXY protocol و h2c گوش می‌دهد و اسکریپت همان ردیف fallback را که باید در x-ui بگذاری چاپ می‌کند.",
-  xNote:"ایکس‌ری TLS را باز می‌کند و بر اساس SNI مسیر می‌دهد، پس آی‌پی واقعی بازدیدکننده با PROXY protocol حفظ می‌شود. اسکریپت کانفیگ خود ایکس‌ری را می‌خواند تا قبل از اعلام موفقیت، وجود fallback را واقعاً تأیید کند.",
-  flow:[
-    ["بازدیدکننده","مرورگر، HTTPS"],
-    ["ایکس‌ری ۴۴۳","باز کردن TLS، مسیریابی با SNI"],
-    ["کدی","پورت لوپ‌بک، h2c + PROXY protocol",1],
-    ["اپ تو","پنل، سایت، فایل"]
+    ["54321","یک پورت روی همین ماشین"],
+    ["127.0.0.1:54321","همان، با نوشتار کامل"],
+    ["https://127.0.0.1:27389","اپ لوکالی که خودش TLS می‌دهد؛ با تیک «پنل مدیریتی» گواهی self-signed هم پذیرفته می‌شود"],
+    ["10.0.0.5:9000","سرویسی روی ماشینی دیگر در شبکهٔ تو"],
+    ["/var/www/mysite","فایل‌ها مستقیم از یک پوشه، بدون هیچ برنامه‌ای"],
+    ["example.com","پروکسی به سایت شخص دیگر، با هدر Host برابر همان نام"],
+    ["redirect:https://x.com","فرستادن بازدیدکننده به آن آدرس، بدون پروکسی"],
+    ["h2c://127.0.0.1:3103","اینباند XHTTP یا gRPC در Xray: HTTP/2 بدون رمز، استریم بدون بافر"]
   ],
 
   pH:"پنل وب، اگر خواستی",
-  pS:"یک دستور، یک صفحهٔ مدیریت واقعی روی دامنهٔ دلخواهت. یک سرویس کوچک پایتون فقط با کتابخانهٔ استاندارد — نه Node، نه pip، نه چیزی که لازم باشد آپدیت نگه داری.",
+  pS:"یک دستور، پنل را روی دامنهٔ دلخواهت نصب می‌کند. یک سرویس کوچک پایتون فقط با کتابخانهٔ استاندارد: نه Node، نه pip، نه چیز اضافه‌ای که باید به‌روز نگه داری.",
   p:[
-    "رابط تیره و شیشه‌ای در تب‌ها، هر کدام با عنوان و توضیح",
+    "افزودن، ویرایش و حذف سایت در یک فرم، با توضیح هر فیلد",
     "فارسی و انگلیسی، با دکمهٔ تغییر زبان",
-    "هویت سرور: نام، آیکون و رنگ هر سرور در تب مرورگر، favicon و بالای پنل",
-    "راهنمای CDN کلودفلر و نوع مسیر XHTTP / gRPC برای کانفیگ‌های پشت ابر نارنجی",
-    "صفحهٔ ورود با نشست، نه پنجرهٔ رمز مرورگر",
-    "افزودن، ویرایش و حذف دامنه بدون دست زدن به فایل کانفیگ — با توضیح هر فیلد",
-    "مسیرها، منبع SSL و پیش‌تنظیم پنل مدیریتی داخل همان فرم",
-    "تعداد روزهای باقی‌ماندهٔ SSL هر دامنه، با دکمهٔ تمدید",
+    "روزهای باقی‌ماندهٔ SSL هر دامنه، با دکمهٔ تمدید",
+    "نوع مسیر با تیک: وب / ساب، WebSocket / HTTPUpgrade، XHTTP / gRPC",
+    "هر مسیر به x-ui اینباندش و ناجوری‌اش را نشان می‌دهد",
+    "پر کردن از روی x-ui: پورت پنل، مسیر پایه و ساب",
+    "تب Reality: همهٔ Realityهای x-ui، روی 443 یا نه",
     "ویرایش متن خام کانفیگ هر سایت، با بررسی و برگشت در صورت خطا",
     "وارد کردن تک‌کلیکی سایت‌های پیداشده در Caddyfile",
-    "گزارش تغییرات پایین صفحه: هر تغییر با diff آن",
-    "نمایش این‌که همین حالا واقعاً چه چیزی روی ۸۰ و ۴۴۳ گوش می‌دهد",
-    "اجرای عیب‌یابی و اصلاح bind از داخل صفحه",
-    "تشخیص خودکار این‌که ایکس‌ری ۴۴۳ را گرفته و زدن تیک Behind Xray",
-    "تب ریالیتی: همهٔ ریالیتی‌های x-ui، روی 443 یا نه، با همگام‌سازی خودکار",
-    "پر کردن خودکار از x-ui: پورت پنل، مسیر پایه و ساب از خود x-ui خوانده می‌شوند",
-    "نوع مسیر با تیک (وب / ساب، WebSocket / HTTPUpgrade، XHTTP / gRPC)؛ / و * خودکار اضافه می‌شوند",
-    "یک اسم برای هر سایت - لینک اصلی پنل، ساب، مودم، دوربین",
-    "ویرایش همیشه با فرم؛ خطوطی که فرم نمی‌شناسد دست‌نخورده می‌مانند",
-    "به‌روزرسانی به آخرین نسخه از تنظیمات",
-    "محدودسازی حملهٔ رمز با تأخیر تشدیدی",
-    "تغییر رمز در ترمینال انجام می‌شود، هرگز از طریق وب"
+    "نمایش این‌که همین حالا چه چیزی روی 80 و 443 گوش می‌دهد",
+    "عیب‌یابی و اصلاح bind از داخل صفحه",
+    "به‌روزرسانی از تنظیمات، با تغییرات هر نسخه",
+    "صفحهٔ ورود با نشست و محدودسازی حملهٔ رمز",
+    "نام، آیکون و رنگ جدا برای هر سرور"
   ],
-  pNote:"رمز از ترمینال عوض می‌شود، نه از صفحهٔ وب — پس از دست دادن دسترسی به صفحه هیچ‌وقت تو را از سرور بیرون نمی‌اندازد.",
+  pNote:"رمز در ترمینال عوض می‌شود، نه از صفحهٔ وب؛ پس از دست دادن صفحه هیچ‌وقت تو را از سرور بیرون نمی‌اندازد.",
 
   sH:"چرا سرورت را خراب نمی‌کند",
   sS:"این‌ها تضمین‌ها هستند، به ترتیب اهمیت.",
   s:[
-    ["برگشت در صورت خطا","اگر کانفیگ جدید اعتبارسنجی نشود یا reload شکست بخورد، فایل حذف می‌شود و Caddy با همان کانفیگ قبلی به کارش ادامه می‌دهد."],
-    ["حفظ دسترسی فایل‌ها","فایل‌های کانفیگ در جای خودشان ویرایش می‌شوند نه جایگزین، پس مالکیت و سطح دسترسی زیر دستت عوض نمی‌شود — اشتباهی که Caddy را از فایل خودش محروم می‌کند."],
-    ["گواهی‌ها رها نمی‌شوند","Caddy همهٔ گواهی‌ها را خودش تمدید می‌کند؛ گواهی certbot که اینجا تمدید نمی‌شود را doctor اعلام می‌کند. تمدید دستی گواهی فعلی را کنار می‌گذارد و اگر گواهی جدید نرسد برمی‌گرداند. حذف گواهی یک دستور جدا و صریح است."],
-    ["آگاه از چند آی‌پی","روی سروری با چند آدرس، هر بلاک سایت bind صریح می‌گیرد، پس Caddy هیچ‌وقت 0.0.0.0 را نمی‌قاپد و با سرویس دیگری تصادم نمی‌کند."],
-    ["هیچ چیز هاردکد نیست","هیچ آی‌پی، دامنه، پورت یا مسیری داخلش ثابت نشده. همان اسکریپت روی VPS تک‌آی‌پی و روی سرور چندآی‌پی اجرا می‌شود."],
-    ["حذف نصب، گواهی‌ها را نگه می‌دارد","برداشتن یکپارچه‌سازی به گواهی‌ها و به خود Caddy دست نمی‌زند."]
+    ["undo","برگشت در صورت خطا","اگر کانفیگ جدید اعتبارسنجی نشود یا reload شکست بخورد، تغییر برمی‌گردد و Caddy با همان کانفیگ قبلی ادامه می‌دهد."],
+    ["file","دسترسی فایل‌ها حفظ می‌شود","فایل‌های کانفیگ در جای خودشان ویرایش می‌شوند نه جایگزین، پس مالک و سطح دسترسی‌شان عوض نمی‌شود."],
+    ["lock","گواهی‌ها رها نمی‌شوند","تمدید، گواهی فعلی را کنار می‌گذارد و اگر گواهی جدید نرسد برمی‌گرداند. حذف گواهی یک دستور جدا و صریح است."],
+    ["net","آگاه از چند IP","روی سروری با چند آدرس، هر سایت bind صریح می‌گیرد؛ پس Caddy هیچ‌وقت 0.0.0.0 را نمی‌گیرد و با سرویس دیگری تداخل نمی‌کند."],
+    ["key","هیچ چیز ثابت نشده","هیچ IP، دامنه، پورت یا مسیری داخلش نوشته نشده. همان اسکریپت روی VPS تک‌IP و سرور چندIP کار می‌کند."],
+    ["box","حذف نصب، گواهی‌ها را نگه می‌دارد","برداشتن Smart-Caddy به گواهی‌ها و خود Caddy دست نمی‌زند."]
   ],
 
   cH:"دستورها",
-  cS:"همهٔ دستورها. اگر smart-caddy را بدون آرگومان اجرا کنی همین فهرست به‌همراه تمام گزینه‌ها را می‌بینی.",
+  cS:"اگر smart-caddy را بدون آرگومان اجرا کنی همین فهرست را با همهٔ گزینه‌ها می‌بینی.",
   thC:"دستور", thD:"چه کار می‌کند",
   c:[
-    ["setup","اگر لازم باشد Caddy را نصب می‌کند، بعد کل راه‌اندازی را با پرسیدن جلو می‌برد."],
-    ["install","فقط سیم‌کشی سیستم — گزینه‌های --ip و --email را می‌گیرد."],
-    ["add &lt;domain&gt; &lt;target&gt;","افزودن دامنه با SSL خودکار."],
-    ["del &lt;domain&gt;","حذف دامنه. سرنوشت گواهی با --keep-cert یا --purge-cert تعیین می‌شود."],
-    ["del-cert &lt;domain&gt;","حذف فقط گواهی."],
-    ["list","فهرست دامنه‌ها، مقصدها و گواهی‌ها."],
-    ["import [domain]","وارد کردن بدون تغییر سایت‌هایی که در Caddyfile نوشته شده‌اند. --replace نسخهٔ Caddyfile دامنهٔ دوبار تعریف‌شده را نگه می‌دارد."],
-    ["put &lt;domain&gt; &lt;file&gt;","جایگزینی کانفیگ سایت با متن خودت — با بررسی و برگشت در صورت رد شدن."],
-    ["cert &lt;domain&gt; caddy","سپردن گواهی سایت به Caddy که خودش می‌گیرد و تمدید می‌کند."],
-    ["renew &lt;domain&gt;","گرفتن گواهی تازه همین حالا؛ اگر نشد گواهی قبلی برمی‌گردد."],
-    ["panel &lt;domain&gt;","نصب پنل وب روی آن دامنه. برای fallback ایکس‌ری، --behind-xray."],
-    ["panel status | remove","بررسی یا حذف پنل وب."],
-    ["passwd","تغییر رمز پنل از ترمینال."],
-    ["update [--force]","گرفتن و نصب آخرین نسخه (در پنل هم دکمه دارد)."],
-    ["reality [sync | on443 &lt;id&gt;]","ریالیتی‌های x-ui روی 443: وضعیت، همگام‌سازی فوری، یا انتقال یکی به 443."],
-    ["sni enable | disable","مسیریاب SNI خود Caddy (caddy-l4) برای سرورهای بدون DNSGuard."],
-    ["doctor","عیب‌یابی کامل: پورت‌ها، bind‌ها، DNS، گواهی‌ها، سرویس‌ها."],
-    ["fixbind","افزودن bind به هر بلاک سایتی که لازم دارد و ندارد."],
-    ["repair","اصلاح دسترسی فایل‌ها و reload."],
-    ["uninstall","برداشتن یکپارچه‌سازی. گواهی‌ها می‌مانند."]
+    ["setup","اگر لازم باشد Caddy را نصب می‌کند، بعد کل راه‌اندازی را با پرسیدن جلو می‌برد"],
+    ["install","فقط سیم‌کشی سیستم، با گزینه‌های --ip و --email"],
+    ["add &lt;domain&gt; &lt;target&gt;","افزودن دامنه با SSL خودکار"],
+    ["del &lt;domain&gt;","حذف دامنه؛ سرنوشت گواهی با --keep-cert یا --purge-cert"],
+    ["del-cert &lt;domain&gt;","حذف فقط گواهی"],
+    ["list","فهرست دامنه‌ها، مقصدها و گواهی‌ها"],
+    ["import [domain]","وارد کردن بدون تغییر سایت‌هایی که در Caddyfile نوشته شده‌اند"],
+    ["put &lt;domain&gt; &lt;file&gt;","جایگزینی کانفیگ سایت با متن خودت، با بررسی و برگشت در صورت رد شدن"],
+    ["cert &lt;domain&gt; caddy","سپردن گواهی سایت به Caddy که خودش می‌گیرد و تمدید می‌کند"],
+    ["renew &lt;domain&gt;","گرفتن گواهی تازه همین حالا؛ اگر نشد گواهی قبلی برمی‌گردد"],
+    ["panel &lt;domain&gt;","نصب پنل وب روی آن دامنه؛ برای fallback از Xray، --behind-xray"],
+    ["panel status | remove","بررسی یا حذف پنل وب"],
+    ["passwd","تغییر رمز پنل از ترمینال"],
+    ["update [--force]","گرفتن و نصب آخرین نسخه (در پنل هم دکمه دارد)"],
+    ["sni enable | disable","مسیریاب SNI خود Caddy (caddy-l4) برای سرورهای بدون DNSGuard"],
+    ["reality [sync]","اینباندهای Reality در x-ui و این‌که روی 443 هستند؛ sync همین حالا همگام می‌کند"],
+    ["reality on443 &lt;id&gt;","بردن اینباند Reality یا TLS روی 443: loopback، خط مسیریاب، لینک 443، fallback مرورگر"],
+    ["reality off443 &lt;id&gt;","راه برگشت: بیرون از مسیریاب، دوباره روی پورت خودش (اول پشتیبان)"],
+    ["xui check | fix","پنل و ساب x-ui پشت Caddy: بررسی، یا درست کردن (اول پشتیبان)"],
+    ["doctor","عیب‌یابی کامل: پورت‌ها، bindها، DNS، گواهی‌ها، x-ui، سرویس‌ها"],
+    ["fixbind","افزودن bind به هر بلاک سایتی که لازم دارد و ندارد"],
+    ["repair","اصلاح دسترسی فایل‌ها و reload"],
+    ["uninstall","برداشتن Smart-Caddy؛ گواهی‌ها می‌مانند"]
   ],
 
   qH:"سؤال‌ها", qS:"آن‌هایی که اول از همه پیش می‌آیند.",
   q:[
     ["چیزی که الان روی سرورم کار می‌کند خراب می‌شود؟",
-     "طوری ساخته شده که نشود. هر تغییر قبل از اعمال اعتبارسنجی می‌شود و در صورت خطا برمی‌گردد، پس کانفیگ خراب هیچ‌وقت به سرویسِ در حال اجرا نمی‌رسد. اگر پورت ۴۴۳ از قبل گرفته باشد همین را می‌گوید، جای این‌که بالا نیاید — و --behind-xray دقیقاً برای همین حالت است."],
+     "طوری ساخته شده که نشود. هر تغییر قبل از اعمال اعتبارسنجی می‌شود و در صورت خطا برمی‌گردد، پس کانفیگ خراب هیچ‌وقت به سرویسِ در حال اجرا نمی‌رسد. اگر پورت 443 از قبل گرفته باشد همین را می‌گوید، جای این‌که بالا نیاید؛ --behind-xray دقیقاً برای همین حالت است."],
     ["از قبل گواهی certbot دارم. گواهی جدید می‌گیرد؟",
-     "مگر خودت بخواهی. گزینهٔ پیشنهادی Caddy است که خودش گواهی را می‌گیرد و تمدید می‌کند. ولی وقتی پورت ۸۰ دست Caddy باشد، حالت‌های standalone و nginx در certbot دیگر تمدید نمی‌کنند — doctor هشدار می‌دهد و cert <domain> caddy (یا یک کلیک در پنل) گواهی را بدون قطعی به Caddy می‌سپارد."],
+     "مگر خودت بخواهی. گزینهٔ پیشنهادی Caddy است که خودش گواهی را می‌گیرد و تمدید می‌کند. ولی وقتی پورت 80 دست Caddy باشد، حالت‌های standalone و nginx در certbot دیگر تمدید نمی‌کنند؛ doctor هشدار می‌دهد و cert <domain> caddy (یا یک کلیک در پنل) گواهی را بدون قطعی به Caddy می‌سپارد."],
+    ["Reality و سایت‌هایم هر دو می‌توانند روی 443 باشند؟",
+     "بله. با روشن بودن مسیریاب SNI، Caddy اسمی را که هر کلاینت می‌خواهد می‌خواند: اسم Reality دست‌نخورده به اینباندش در x-ui می‌رود و بقیه به سایت‌ها. چند Reality هم می‌توانند روی 443 باشند، هر کدام با اسم خودش."],
+    ["کانفیگ x-ui من پشت Caddy وصل نمی‌شود. چرا؟",
+     "معمولاً مسیر و اینباند با هم جور نیستند: اینباند TLS دار پشت مقصد ساده جواب 400 می‌دهد، https:// به اینباند بدون TLS خطای 502 می‌دهد، یا pathها فرق دارند. لیست سایت‌ها چنین مسیری را علامت می‌زند و می‌گوید کدام طرف را باید عوض کنی."],
     ["وقتی دامنه را حذف می‌کنم گواهی‌ام چه می‌شود؟",
-     "هیچ، مگر خودت بگویی. دستور del می‌پرسد، و --keep-cert یا --purge-cert جواب را از قبل می‌دهد. دستور del-cert جدا وجود دارد، برای وقتی فقط گواهی را می‌خواهی پاک کنی."],
-    ["روی سرور تک‌آی‌پی هم کار می‌کند؟",
-     "بله. تشخیص می‌دهد ماشین چند آدرس دارد و فقط وقتی واقعاً لازم باشد خط bind صریح اضافه می‌کند."],
+     "هیچ، مگر خودت بگویی. دستور del می‌پرسد، و --keep-cert یا --purge-cert جواب را از قبل می‌دهد. دستور del-cert جداست، برای وقتی که فقط گواهی را می‌خواهی پاک کنی."],
     ["پنل وب اجباری است؟",
      "نه. هر کاری که پنل می‌کند دستور خودش را هم دارد. پنل را فقط اگر رابط مرورگری می‌خواهی نصب کن."],
     ["چطور آپدیتش کنم؟",
-     "در پنل: تنظیمات ← به‌روزرسانی. یا در ترمینال smart-caddy update. هر دو اسکریپت نصب‌شده را از نظر محتوا با آخرین نسخه مقایسه می‌کنند، پس آپلود دوبارهٔ یک ریلیز هم به‌عنوان تغییر تشخیص داده می‌شود."],
+     "در پنل: تنظیمات، به‌روزرسانی، که تغییرات نسخهٔ جدید را هم نشان می‌دهد. یا در ترمینال smart-caddy update. هر دو اسکریپت نصب‌شده را از روی محتوا با آخرین نسخه مقایسه می‌کنند."],
     ["به Caddyfile فعلی من دست می‌زند؟",
-     "فقط یک خط import برای پوشهٔ سایت‌های خودش اضافه می‌کند و به بقیهٔ بلاک‌هایت کاری ندارد. هر دامنه‌ای که مدیریت می‌کند در فایل جدای خودش است. اگر بخواهی سایت‌های فعلی‌ات در پنل باشند، import آن‌ها را بعد از گرفتن نسخهٔ پشتیبان، بدون تغییر به همان پوشه منتقل می‌کند."]
+     "فقط یک خط import برای پوشهٔ سایت‌های خودش اضافه می‌کند و به بقیهٔ بلاک‌هایت کاری ندارد. هر دامنه‌ای که مدیریت می‌کند در فایل جدای خودش است. اگر بخواهی سایت‌های فعلی‌ات در پنل باشند، import آن‌ها را بعد از گرفتن پشتیبان، بدون تغییر به همان پوشه می‌برد."]
   ],
 
-  ctaH:"یک دستور و تمام",
-  ctaS:"روی VPS تک‌آی‌پی و روی سرور چندآی‌پی کار می‌کند. هیچ چیزش برای یک ستاپ خاص تنظیم نشده.",
+  ctaH:"با یک دستور شروع کن",
+  ctaS:"روی VPS تک‌IP و سرور چندIP کار می‌کند. هیچ چیزش برای یک ستاپ خاص تنظیم نشده.",
   ctaB:"باز کردن در گیت‌هاب",
-  foot:"آزاد و متن‌باز. گواهی‌ها هرگز بدون پرسیدن حذف نمی‌شوند."
+  foot:"رایگان و متن‌باز. گواهی‌ها هرگز بدون پرسیدن حذف نمی‌شوند."
 }};
 
-var L = "en", D = T.en;
+var L = "en", D = T.en, VER = "";
 var $ = function(id){ return document.getElementById(id); };
-function esc(s){ return String(s).replace(/[&<>"']/g,function(c){
+function esc(s){ return String(s).replace(/[&<>"']/g, function(c){
   return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function fmt(s, a){ return String(s).replace("{0}", a); }
+function ltr(s){ return '<bdi dir="ltr">' + esc(s) + '</bdi>'; }
+
+// the hero moment: the panel's Sites tab with made-up example data
+function preview(){
+  var v = D.pv, h = '';
+  h += '<div class="win-bar"><div class="url">' + ic("lock") + 'caddy.example.com</div></div>';
+  h += '<div class="win-body"><div class="rail">';
+  var rail = ["home","globe","plus","lock","log","gear"];
+  for (var i = 0; i < rail.length; i++)
+    h += '<span' + (i === 1 ? ' class="on"' : '') + ' title="' + esc(v.tabs[i]) + '">' + ic(rail[i]) + '</span>';
+  h += '</div><div class="pane"><div class="pane-h"><b>' + esc(v.title) + '</b><span class="n">' + esc(v.n) + '</span><span class="add">' + esc(v.add) + '</span></div>';
+
+  // 1. x-ui panel
+  h += '<div class="row"><div><div class="sname">' + esc(v.names[0]) + '</div><div class="dom">panel.example.com</div>'
+     + '<div class="tags"><span class="tg ok">' + esc(fmt(v.ssl, 87)) + '</span><span class="tg">' + esc(v.admin) + '</span></div></div>'
+     + '<div class="be"><div class="t">https://127.0.0.1:2053</div>'
+     + '<div class="rt"><span>/sub/*</span><span class="ar">→</span><span>127.0.0.1:2096</span></div></div></div>';
+  // 2. CDN with two x-ui routes
+  h += '<div class="row hide-m"><div><div class="sname">' + esc(v.names[1]) + '</div><div class="dom">cdn.example.com</div>'
+     + '<div class="tags"><span class="tg ok">' + esc(fmt(v.ssl, 62)) + '</span><span class="tg">' + esc(v.unbuf) + '</span></div></div>'
+     + '<div class="be"><div class="t">redirect:https://example.org</div>'
+     + '<div class="rt"><span>/ws-k8Jq*</span><span class="ar">→</span><span>127.0.0.1:3305</span></div>'
+     + '<div class="ibl">' + esc(v.ib) + ' ' + ltr("#5 · ws · none") + '</div>'
+     + '<div class="rt"><span>/xh-Vt2x*</span><span class="ar">→</span><span>h2c://127.0.0.1:3103</span><span class="k">XHTTP / gRPC</span></div>'
+     + '<div class="ibl">' + esc(v.ib) + ' ' + ltr("#6 · xhttp · none") + '</div></div></div>';
+  // 3. a route that cannot connect, with its fix
+  h += '<div class="row bad"><div><div class="sname">' + esc(v.names[2]) + '</div><div class="dom">sub.example.com</div>'
+     + '<div class="tags"><span class="tg ok">' + esc(fmt(v.ssl, 51)) + '</span></div></div>'
+     + '<div class="be"><div class="t">127.0.0.1:8088</div>'
+     + '<div class="rt"><span>/api-r4m*</span><span class="ar">→</span><span>127.0.0.1:2500</span></div>'
+     + '<div class="ibl">' + esc(v.ib) + ' ' + ltr("#7 · ws · tls") + '</div>'
+     + '<div class="wbox"><div class="m"><b>' + esc(v.warnTag) + '</b> · ' + esc(v.warn) + '</div>'
+     + '<span class="fx">' + esc(v.fix).replace("https://", "<bdi dir=\"ltr\">https://</bdi>") + '</span></div></div></div>';
+  // 4. straight to Xray
+  h += '<div class="row hide-m"><div><div class="dom">www.speedtest.net</div>'
+     + '<div class="tags"><span class="tg">' + esc(v.direct) + '</span></div></div>'
+     + '<div class="be"><div class="t">' + esc(v.reality) + '</div><div class="ibl">' + esc(v.sees) + '</div></div></div>';
+  h += '</div></div>';
+  $("pv").innerHTML = h;
+}
 
 function render(){
-  var h, i;
+  var h, i, j;
+  preview();
 
   h = "";
-  for (i = 0; i < D.f.length; i++){
-    var f = D.f[i];
-    h += '<div class="card f"><div class="ic"><svg viewBox="0 0 24 24">' + ICON[f[0]] +
-         '</svg></div><h3>' + esc(f[1]) + '</h3><p>' + esc(f[2]) + '</p></div>';
+  for (i = 0; i < D.g.length; i++){
+    var g = D.g[i];
+    h += '<div class="card grp"><div class="grp-h">' + ic(g[0]) + '<h3>' + esc(g[1]) + '</h3></div><p class="grp-s">' + esc(g[2]) + '</p>';
+    for (j = 0; j < g[3].length; j++){
+      var it = g[3][j];
+      h += '<div class="it"><b>' + esc(it[0]) + (it[2] ? '<span class="new">v' + esc(it[2]) + '</span>' : '') + '</b><span>' + esc(it[1]) + '</span></div>';
+    }
+    h += '</div>';
   }
-  $("fgrid").innerHTML = h;
+  $("groups").innerHTML = h;
+
+  var m = D.map;
+  h = '<div class="nd"><div class="t">' + esc(m.inT) + '</div><div class="d">' + esc(m.inD) + '</div></div><div class="wire"></div>'
+    + '<div class="nd router"><div class="t"><span class="dot"></span>' + esc(m.rT) + '</div><div class="d">' + esc(m.rD) + '</div></div><div class="wire"></div><div class="lanes">';
+  for (i = 0; i < m.lanes.length; i++){
+    var ln = m.lanes[i];
+    h += '<div class="lane"><div class="nm">' + esc(ln[0]) + '</div><div class="to"><span class="dot' + (ln[3] ? '' : ' x') + '"></span><div><b>' + esc(ln[1]) + '</b> <span>' + esc(ln[2]) + '</span></div></div></div>';
+  }
+  $("map").innerHTML = h + '</div>';
 
   h = "";
-  for (i = 0; i < D.t.length; i++){
-    h += '<div class="k">' + esc(D.t[i][0]) + '</div><div class="v">' + esc(D.t[i][1]) + '</div>';
-  }
+  for (i = 0; i < D.t.length; i++) h += '<div class="k">' + esc(D.t[i][0]) + '</div><div class="v">' + esc(D.t[i][1]) + '</div>';
   $("tgrid").innerHTML = h;
-
-  h = "";
-  for (i = 0; i < D.flow.length; i++){
-    var n = D.flow[i];
-    h += '<div class="node' + (n[2] ? " hi" : "") + '"><div class="t">' + esc(n[0]) +
-         '</div><div class="d">' + esc(n[1]) + '</div></div>';
-    if (i < D.flow.length - 1) h += '<div class="arw">&#10230;</div>';
-  }
-  $("flow").innerHTML = h;
 
   h = "";
   for (i = 0; i < D.p.length; i++) h += "<li>" + esc(D.p[i]) + "</li>";
   $("plist").innerHTML = h;
 
   h = "";
-  for (i = 0; i < D.s.length; i++){
-    h += '<div class="s"><div class="t">' + esc(D.s[i][0]) + '</div><div class="d">' +
-         esc(D.s[i][1]) + "</div></div>";
-  }
+  for (i = 0; i < D.s.length; i++)
+    h += '<div class="card s"><div class="t">' + ic(D.s[i][0]) + esc(D.s[i][1]) + '</div><div class="d">' + esc(D.s[i][2]) + '</div></div>';
   $("sgrid").innerHTML = h;
 
   h = "";
-  for (i = 0; i < D.c.length; i++){
-    h += '<tr><td class="c">' + D.c[i][0] + '</td><td class="d">' + esc(D.c[i][1]) + "</td></tr>";
-  }
+  for (i = 0; i < D.c.length; i++) h += '<tr><td class="c">' + D.c[i][0] + '</td><td class="d">' + esc(D.c[i][1]) + '</td></tr>';
   $("ctbody").innerHTML = h;
 
   h = "";
-  for (i = 0; i < D.q.length; i++){
-    h += "<details" + (i === 0 ? " open" : "") + "><summary>" + esc(D.q[i][0]) +
-         '</summary><div class="ans">' + esc(D.q[i][1]) + "</div></details>";
-  }
+  for (i = 0; i < D.q.length; i++)
+    h += '<details><summary>' + esc(D.q[i][0]) + '</summary><div class="ans">' + esc(D.q[i][1]) + '</div></details>';
   $("faqlist").innerHTML = h;
+  setVer();
+}
+
+function setVer(){
+  $("ver").innerHTML = VER ? '<a href="https://github.com/Plus98ir/Smart-Caddy/releases/latest" target="_blank" rel="noopener">' + esc(fmt(D.verLatest, VER)) + '</a>' : esc(D.verFree);
 }
 
 function applyLang(){
   D = T[L];
   document.documentElement.lang = L;
   document.documentElement.dir = (L === "fa") ? "rtl" : "ltr";
-  document.title = (L === "fa") ? "اسمارت‌کدی — مدیریت هوشمند Caddy" : "Smart-Caddy";
+  document.title = (L === "fa") ? "Smart-Caddy — Caddy و Xray روی یک پورت 443" : "Smart-Caddy — Caddy and Xray on one port 443";
   $("lang").textContent = (L === "fa") ? "English" : "فارسی";
-
   var nodes = document.querySelectorAll("[data-i]");
   for (var i = 0; i < nodes.length; i++){
     var k = nodes[i].getAttribute("data-i");
-    if (D[k] != null) nodes[i].textContent = D[k];
+    if (typeof D[k] === "string") nodes[i].textContent = D[k];
   }
   render();
   try { localStorage.setItem("sc_lang", L); } catch(e){}
@@ -700,25 +823,32 @@ $("copy").addEventListener("click", function(){
     btn.textContent = D.bCopied; btn.classList.add("done");
     setTimeout(function(){ btn.textContent = D.bCopy; btn.classList.remove("done"); }, 1600);
   };
-  if (navigator.clipboard && navigator.clipboard.writeText){
-    navigator.clipboard.writeText(txt).then(done, fallback);
-  } else fallback();
   function fallback(){
     var ta = document.createElement("textarea");
-    ta.value = txt; ta.setAttribute("readonly","");
+    ta.value = txt; ta.setAttribute("readonly", "");
     ta.style.position = "fixed"; ta.style.opacity = "0";
     document.body.appendChild(ta); ta.select();
     try { document.execCommand("copy"); done(); } catch(e){}
     document.body.removeChild(ta);
   }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, fallback);
+  else fallback();
 });
 
 try {
-  var saved = localStorage.getItem("sc_lang");
+  var q = new URLSearchParams(location.search).get("lang");
+  var saved = q || localStorage.getItem("sc_lang");
   if (saved === "fa" || saved === "en") L = saved;
 } catch(e){}
-
 applyLang();
+
+// the latest release tag, so the page never shows a stale version
+try {
+  fetch("https://api.github.com/repos/Plus98ir/Smart-Caddy/releases/latest")
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(j){ if (j && j.tag_name){ VER = j.tag_name; setVer(); } })
+    .catch(function(){});
+} catch(e){}
 </script>
 <script src="https://corenetbase.com/support.js" defer></script>
 </body>
