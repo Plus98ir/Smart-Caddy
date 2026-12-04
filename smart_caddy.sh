@@ -33,6 +33,10 @@ SELF_NAME="smart-caddy"
 #  fa: افزودن سایت در سه قدم (نوع سایت، دامنه و مقصد، گواهی)، با یک نوار که نشان می‌دهد مرورگر چه چیزی می‌بیند.
 #  en: Cloudflare token check: when Cloudflare stops accepting the saved token, the dashboard, Settings, the Sites list and doctor say so - before certificates stop renewing.
 #  fa: بررسی توکن کلودفلر: اگر کلودفلر توکن ذخیره‌شده را دیگر قبول نکند، داشبورد، تنظیمات، فهرست سایت‌ها و doctor خبر می‌دهند - قبل از اینکه تمدید گواهی‌ها متوقف شود.
+#  en: Hand-made sites keep everything when saved from the form: other names (www...), no compression, and other blocks of the file (for example an own http:// block for a check file).
+#  fa: سایت‌هایی که دستی نوشته شده‌اند با ذخیره از فرم چیزی از دست نمی‌دهند: اسم‌های دیگر (www و...)، بدون فشرده‌سازی، و بلوک‌های دیگر فایل (مثلاً بلوک http:// خود سایت برای یک فایل بررسی).
+#  en: A route to a Reality inbound explains why it cannot work, and when that inbound already reaches clients on 443 it offers to delete the unused route.
+#  fa: مسیری که به یک اینباند Reality می‌رود توضیح می‌دهد چرا کار نمی‌کند، و اگر آن اینباند همین الان روی 443 به کلاینت‌ها می‌رسد، پاک کردن مسیر بی‌استفاده را پیشنهاد می‌دهد.
 # v1.7.3 | 2026-12-04
 #  en: Sites list: a route that goes to an x-ui inbound shows which inbound it is, and warns when the two cannot connect - for example a TLS inbound behind a plain backend, https:// to an inbound without TLS, a path that does not match, or Reality behind Caddy - with how to fix it.
 #  fa: فهرست سایت‌ها: مسیری که به یک اینباند x-ui می‌رود نشان می‌دهد کدام اینباند است و اگر این دو به هم وصل نشوند هشدار می‌دهد - مثلاً اینباند TLS پشت بک‌اند ساده، https:// به اینباند بدون TLS، مسیری که با اینباند یکی نیست، یا Reality پشت Caddy - همراه با راه درست کردنش.
@@ -1487,6 +1491,7 @@ cmd_add() {
 	local host_header="" cert_mode="auto" dns_check=1
 	local paths="" insecure=0 nobuffer=0 preset="" wizard=0 strict_path=0
 	local behind_xray=0 listen_port="" replace=0 routes=() extra_file="" site_name=""
+	local aliases="" no_encode=0 blocks_file=""
 
 	# No arguments at all -> walk the user through it.
 	if [[ -z "$domain" ]]; then
@@ -1531,6 +1536,9 @@ cmd_add() {
 			--strict-path)  strict_path=1;         shift ;;
 			--route)        routes+=("${2:?}");    shift 2 ;;
 			--extra-file)   extra_file="${2:?}";   shift 2 ;;
+			--alias)        aliases="${aliases:+$aliases,}${2:?}"; shift 2 ;;
+			--no-encode)    no_encode=1;           shift ;;
+			--blocks-file)  blocks_file="${2:?}";  shift 2 ;;
 			--name)         site_name="${2-}";     shift 2 ;;
 			--replace)      replace=1;             shift ;;
 			--behind-xray)  behind_xray=1;         shift ;;
@@ -1558,6 +1566,18 @@ cmd_add() {
 
 	valid_domain "$domain" || die "invalid domain: $domain"
 	[[ -z "$extra_file" || -r "$extra_file" ]] || die "cannot read $extra_file"
+	[[ -z "$blocks_file" || -r "$blocks_file" ]] || die "cannot read $blocks_file"
+	# --alias: more names on the same site block (www.example.com ...)
+	local a alias_list=()
+	IFS=',' read -ra alias_list <<< "${aliases// /}"
+	aliases=""
+	for a in ${alias_list[@]+"${alias_list[@]}"}; do
+		[[ -z "$a" || "${a,,}" == "${domain,,}" ]] && continue
+		valid_domain "$a" || die "invalid --alias: $a"
+		[[ ",$aliases," == *",$a,"* ]] || aliases="${aliases:+$aliases,}$a"
+	done
+	[[ -n "$aliases" && $behind_xray -eq 1 ]] && die "--alias does not work with --behind-xray (one name per fallback listener)"
+	local names="$domain${aliases:+, ${aliases//,/, }}"
 	# a label for people (panel link, sub, modem...): one line (the panel keeps it to 60 characters)
 	site_name="$(printf '%s' "$site_name" | tr -d '\000-\037')"
 	local tinfo tkind
@@ -1811,14 +1831,15 @@ cmd_add() {
 			echo "http://${domain}:${listen_port} {"
 			echo -e "\tbind 127.0.0.1"
 		elif [[ "$cert_mode" == "none" ]]; then
-			echo "http://$domain {"
+			echo "http://${names//, /, http://} {"
 			bind_line
 		else
-			echo "$domain {"
+			echo "$names {"
 			bind_line
 		fi
-		# compression buffers the response, which stalls an Xray stream
-		[[ " ${route_specs[*]-} " == *" h2c://"* || "$target" == h2c://* ]] || echo -e "\tencode zstd gzip"
+		# compression buffers the response, which stalls an Xray stream;
+		# --no-encode for checkers that read the raw HTML (e.g. Enamad)
+		[[ $no_encode -eq 1 || " ${route_specs[*]-} " == *" h2c://"* || "$target" == h2c://* ]] || echo -e "\tencode zstd gzip"
 		[[ -n "$tls_block" ]] && echo "$tls_block"
 
 		if [[ -n "$extra_file" && -s "$extra_file" ]]; then
@@ -1874,8 +1895,21 @@ cmd_add() {
 			render_main
 		fi
 		echo "}"
-		if [[ -n "$front_port" && $behind_xray -eq 0 && "$cert_mode" != none ]] && caddy_redirects_off; then
-			redirect_block "$domain"
+		# the kept blocks may hold this site's own http:// side (e.g. one file
+		# served on plain http for a checker) - then no second redirect block
+		local own_http=0 n
+		if [[ -n "$blocks_file" && -s "$blocks_file" ]]; then
+			for n in ${names//,/ }; do
+				grep -qiE "^[^#]*http://${n//./\\.}([,: {]|\$)" "$blocks_file" && own_http=1
+			done
+		fi
+		if [[ -n "$front_port" && $behind_xray -eq 0 && "$cert_mode" != none && $own_http -eq 0 ]] && caddy_redirects_off; then
+			redirect_block "${names//, /, http://}"
+		fi
+		if [[ -n "$blocks_file" && -s "$blocks_file" ]]; then
+			# other blocks of this file the form does not edit, kept as they were
+			echo
+			sed -e 's/[[:space:]]*$//' "$blocks_file"
 		fi
 		[[ -n "$fb_keep" && $behind_xray -eq 0 ]] && printf '\n%s\n' "$fb_keep"
 	} > "$f"
@@ -1895,6 +1929,7 @@ cmd_add() {
 	# before waiting for a certificate: Let's Encrypt can only reach this
 	# name once the front proxy hands it to Caddy
 	[[ $behind_xray -eq 0 ]] && front_register "$domain"
+	for a in ${aliases//,/ }; do front_register "$a"; done
 
 	if { [[ "$cert_mode" == "auto" && "$kind" == "none" ]]; } \
 	   || { [[ "$cert_mode" == "acme" || "$cert_mode" == "cfdns" ]] && ! caddy_has_cert "$domain"; }; then
@@ -3544,8 +3579,35 @@ def parse_site(text):
 
     # the plain "http://name { bind ...; redir https://{host}{uri} }" block
     # written next to a site behind a front proxy belongs to that site
-    text = re.sub(r"\n?(#[^\n]*\n)?http://\S+\s*\{\s*(bind\s+\S+\s*)?"
+    text = re.sub(r"\n?(#[^\n]*\n)?http://[^\s,{]+(?:,\s*http://[^\s,{]+)*\s*\{\s*(bind\s+\S+\s*)?"
                   r"redir\s+https://\{host\}\{uri\}(\s+permanent)?\s*\}\s*", "\n", text)
+    # The form edits the first block. Any other block of the file (an own
+    # http:// side, a second listener...) is kept word for word, with the
+    # comment lines right above it.
+    main, rest, pend, depth, nblk = [], [], [], 0, 0
+    for raw in text.splitlines():
+        s = raw.strip()
+        if depth == 0 and (not s or s.startswith("#")):
+            pend.append(raw)
+            continue
+        if depth == 0:
+            nblk += 1
+            (main if nblk == 1 else rest).extend(pend)
+            pend = []
+        (main if nblk == 1 else rest).append(raw)
+        if s and not s.startswith("#"):
+            if s == "}":
+                depth = max(0, depth - 1)
+            elif s.split()[-1] == "{":
+                depth += 1
+    (rest if rest else main).extend(pend)
+    text = "\n".join(main)
+    info["blocks"] = "\n".join(rest).strip("\n")
+    first = next((l.strip() for l in main if l.strip() and not l.strip().startswith("#")), "")
+    names = [re.sub(r"^https?://", "", w.rstrip(",")).split(":")[0]
+             for w in first.rstrip("{").replace(",", " ").split()]
+    info["aliases"] = [n for n in names[1:] if n]
+    saw_encode = False
     stack = []          # open blocks, as (directive, argument)
     handle = None       # path of the handle block we are in ("" = catch-all)
     blocks = http_blocks = 0
@@ -3622,6 +3684,8 @@ def parse_site(text):
                     cap = depth
                     stack.append(("extra", ""))
                 continue
+            if d == "encode" and parent == "site":
+                saw_encode = True
             if d not in FORM_TOP:
                 info["unknown"].append(d)
             elif d == "reverse_proxy" and parent == "site" and len(words) > 2 \
@@ -3667,6 +3731,9 @@ def parse_site(text):
     info["no_tls"] = blocks > 0 and http_blocks == blocks and not info["behind_xray"]
     if blocks > 1:
         info["unknown"].append("several site blocks")
+    # the form writes "encode" unless an Xray (h2c) stream is involved
+    h2c = info["target"].startswith("h2c://") or any(r["target"].startswith("h2c://") for r in info["routes"])
+    info["no_encode"] = blocks > 0 and not saw_encode and not h2c
     # A remote site gets its own name as Host automatically, so that one is
     # implied by the target rather than chosen; only a forced value is shown.
     th = re.sub(r"^[a-z]+://", "", info["target"]).split("/")[0].rsplit(":", 1)[0]
@@ -3679,7 +3746,7 @@ def parse_site(text):
         # no main backend: fine when the extra lines serve the site
         info["target"] = "" if info["extra"] else "?"
     info["form_ok"] = not info["unknown"] and info["target"] != "?"
-    info["custom"] = bool(info["extra"] or info["unknown"])
+    info["custom"] = bool(info["extra"] or info["unknown"] or info["blocks"])
     return info
 
 
@@ -4396,6 +4463,13 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ok": False, "out": "invalid domain"}, 400)
         if len(extra) > 30000:
             return self.send_json({"ok": False, "out": "extra lines are too long"}, 400)
+        blocks = str(data.get("blocks", "")).strip("\n")
+        if len(blocks) > 30000:
+            return self.send_json({"ok": False, "out": "other blocks are too long"}, 400)
+        aliases = [a for a in re.split(r"[\s,]+", str(data.get("aliases", "")).strip().lower()) if a and a != domain]
+        for a in aliases:
+            if not RE_DOMAIN.match(a):
+                return self.send_json({"ok": False, "out": f"invalid name: {a}"}, 400)
         if not target and extra.strip():
             target = "none"         # the extra lines serve the site
         elif not (RE_PORT.match(target) or RE_HOSTPORT.match(target)
@@ -4471,16 +4545,23 @@ class Handler(BaseHTTPRequestHandler):
         elif cert == "internal":    args.append("--self-signed")
         if data.get("self_signed"): args.append("--self-signed")
         if data.get("no_tls"):      args.append("--no-tls")
+        if data.get("no_encode"):   args.append("--no-encode")
+        for a in aliases:
+            args += ["--alias", a]
 
-        if not extra.strip():
-            return self.send_json(self.cli(args, timeout=240))
-        fd, tmp = tempfile.mkstemp(prefix="smart-caddy-extra.", suffix=".caddy")
+        tmps = []
         try:
-            with os.fdopen(fd, "w") as fh:
-                fh.write(extra + "\n")
-            return self.send_json(self.cli(args + ["--extra-file", tmp], timeout=240))
+            for flag, txt in (("--extra-file", extra), ("--blocks-file", blocks)):
+                if txt.strip():
+                    fd, tmp = tempfile.mkstemp(prefix="smart-caddy-extra.", suffix=".caddy")
+                    tmps.append(tmp)
+                    with os.fdopen(fd, "w") as fh:
+                        fh.write(txt + "\n")
+                    args += [flag, tmp]
+            return self.send_json(self.cli(args, timeout=240))
         finally:
-            os.unlink(tmp)
+            for tmp in tmps:
+                os.unlink(tmp)
 
     def do_POST(self):
         path = self.route_path()
@@ -5139,7 +5220,9 @@ button.rw-fix{flex:none;padding:5px 12px;font-size:12.5px;border-color:rgba(255,
 details.sec>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;font-weight:600}
 details.sec>summary::-webkit-details-marker{display:none}
 details.sec[open]>summary{margin-bottom:12px}
-#f-extra{min-height:120px;font-family:var(--mono,ui-monospace,monospace);font-size:13px}
+#f-extra,#f-blocks{min-height:120px;font-family:var(--mono,ui-monospace,monospace);font-size:13px}
+.xtra-more{display:grid;gap:8px;margin-top:18px;padding-top:16px;border-top:1px solid var(--line,rgba(127,127,127,.2))}
+.xtra-more .checks{margin:6px 0}
 .route .arr{color:var(--dim)}
 html[dir=rtl] .route .arr{transform:scaleX(-1)}
 .routes-empty{font-size:13px;color:var(--dim);padding:4px 0 10px}
@@ -5686,6 +5769,18 @@ html[dir=rtl] .stp button{padding:8px 8px 8px 14px}
       <summary><span class="num">5</span><span data-t="sec_extra">Extra Caddy lines</span> <span class="opt sub" data-t="optional">(optional)</span></summary>
       <p class="sec-d" data-th="sec_extra_d"></p>
       <textarea id="f-extra" class="ltr" dir="ltr" spellcheck="false" autocomplete="off" placeholder="header -Server"></textarea>
+      <div class="xtra-more">
+        <label for="f-aliases"><span data-t="f_aliases">Other names for this site</span> <span class="opt" data-t="optional">(optional)</span></label>
+        <input type="text" id="f-aliases" class="ltr" dir="ltr" spellcheck="false" autocomplete="off" placeholder="www.example.com">
+        <div class="hint" data-th="f_aliases_h"></div>
+        <div class="checks">
+          <label><input type="checkbox" id="f-noenc">
+            <span><b data-t="c_noenc">No compression</b><div class="hint" data-t="c_noenc_h"></div></span></label>
+        </div>
+        <label for="f-blocks"><span data-t="f_blocks">Other blocks in this file</span> <span class="opt" data-t="optional">(optional)</span></label>
+        <div class="hint" data-th="f_blocks_h"></div>
+        <textarea id="f-blocks" class="ltr" dir="ltr" spellcheck="false" autocomplete="off" placeholder="http://example.com {&#10;&#9;handle /check.txt { ... }&#10;&#9;handle { redir https://{host}{uri} }&#10;}"></textarea>
+      </div>
     </details>
 
     <div class="row formnav">
@@ -6060,6 +6155,9 @@ en: {
   rh_h2c:'XHTTP: the inbound\'s path. gRPC: <code>/</code> + the service name. Backend = the inbound\'s port; Caddy streams it unbuffered.',
   route_auto:'Enter the path as it is in x-ui or the app - the leading <code>/</code> and the trailing <code>*</code> (everything under it) are added automatically.',
   sec_extra:'Extra Caddy lines',
+  f_aliases:'Other names for this site', f_aliases_h:'Names that show the same site, e.g. <code>www.example.com</code>. Comma or space between them. Each one gets its own certificate.',
+  c_noenc:'No compression', c_noenc_h:'Send pages exactly as they are, not zipped. Only for checkers that read the raw HTML, such as the Enamad check.',
+  f_blocks:'Other blocks in this file', f_blocks_h:'Caddy blocks outside the site itself, kept exactly as written - for example the site\'s own <code>http://</code> block that serves one check file on plain HTTP. If one of them is this site\'s <code>http://</code> block, no automatic redirect block is written next to it.',
   sec_extra_d:'Advanced and usually empty. These lines go into the site exactly as written, e.g. <code>header -Server</code> or an <code>import</code>. When a site already has lines like that, they show up here and are kept when you save.',
   note_drop:'Saving from the form drops these parts, which it cannot show: {0}. To keep them, edit this site as code.',
   open_code:'Edit as code',
@@ -6287,6 +6385,9 @@ fa: {
   rh_h2c:'XHTTP: همان path اینباند. gRPC: <code>/</code> + service name. مقصد = پورت اینباند؛ Caddy بدون بافر استریم می‌کند.',
   route_auto:'مسیر را همان‌طور که در x-ui یا برنامه است بنویسید؛ <code>/</code> اول و <code>*</code> آخر (یعنی همهٔ زیرمسیرها) خودکار اضافه می‌شوند.',
   sec_extra:'خطوط اضافهٔ Caddy',
+  f_aliases:'اسم‌های دیگر این سایت', f_aliases_h:'اسم‌هایی که همین سایت را نشان می‌دهند، مثلاً <code>www.example.com</code>. با کاما یا فاصله جدا کنید. هر کدام گواهی خودش را می‌گیرد.',
+  c_noenc:'بدون فشرده‌سازی', c_noenc_h:'صفحه‌ها همان‌طور که هستند فرستاده می‌شوند، فشرده نمی‌شوند. فقط برای بررسی‌کننده‌هایی که HTML خام را می‌خوانند، مثل بررسی اینماد.',
+  f_blocks:'بلوک‌های دیگر این فایل', f_blocks_h:'بلوک‌های Caddy بیرون از خود سایت، دقیقاً همان‌طور که نوشته شده‌اند حفظ می‌شوند - مثلاً بلوک <code>http://</code> خود سایت که یک فایل بررسی را روی HTTP ساده می‌دهد. اگر یکی از آن‌ها بلوک <code>http://</code> همین سایت باشد، بلوک redirect خودکار کنارش نوشته نمی‌شود.',
   sec_extra_d:'پیشرفته و معمولاً خالی. این خطوط دقیقاً همان‌طور که نوشته شده‌اند داخل سایت قرار می‌گیرند، مثلاً <code>header -Server</code> یا یک <code>import</code>. اگر سایتی از قبل چنین خطوطی دارد اینجا نشان داده می‌شوند و موقع ذخیره حفظ می‌شوند.',
   note_drop:'ذخیره از فرم این بخش‌ها را که فرم نمی‌تواند نشان دهد حذف می‌کند: {0}. برای حفظ آن‌ها، این سایت را به‌صورت کد ویرایش کنید.',
   open_code:'ویرایش به‌صورت کد',
@@ -7491,7 +7592,7 @@ function directMode(on){
   if (!$('#add').classList.contains('sni-simple')) syncExtra();
 }
 // a site this form may rewrite with just "what does a browser see"
-function plainSite(s){ return !!(s && s.form_ok && !s.routes.length && !s.paths.length && !s.extra && !s.host_header && !s.behind_xray); }
+function plainSite(s){ return !!(s && s.form_ok && !s.routes.length && !s.paths.length && !s.extra && !s.blocks && !(s.aliases || []).length && !s.host_header && !s.behind_xray); }
 async function directSave(){
   const ib = directIbs()[parseInt($('#d-ib').value, 10)];
   if (!ib){ toast(t('d_choose'), true); $('#d-ib').focus(); return; }
@@ -7550,7 +7651,7 @@ function sniSees(s){
 // such a name only needs one answer - "what does a browser see?" - unless the
 // site has more than the simple box can show
 function sniSimple(s){
-  return !!(s && s.sni && s.form_ok && !s.routes.length && !s.paths.length && !s.extra && !s.host_header);
+  return !!(s && s.sni && s.form_ok && !s.routes.length && !s.paths.length && !s.extra && !s.blocks && !(s.aliases || []).length && !s.host_header);
 }
 function sbSet(s){
   const v = s.target || '';
@@ -7616,7 +7717,10 @@ function startEdit(s){
   syncRoutes();
   routeCheckAll();
   $('#f-extra').value = s.extra || '';
-  $('#sec-extra').open = !!s.extra;
+  $('#f-aliases').value = (s.aliases || []).join(', ');
+  $('#f-noenc').checked = !!s.no_encode;
+  $('#f-blocks').value = s.blocks || '';
+  $('#sec-extra').open = !!(s.extra || s.blocks || (s.aliases || []).length || s.no_encode);
   syncExtra();
   setKind(s.routes.some(r => r.kind === 'ws' || r.kind === 'h2c') ? 'inbound'
         : (s.insecure || s.nobuffer) ? 'panel' : 'web', false);
@@ -7658,6 +7762,9 @@ function stopEdit(){
   $('#edit-note').hidden = true;
   $('#drop-note').hidden = true;
   $('#f-extra').value = '';
+  $('#f-aliases').value = '';
+  $('#f-noenc').checked = false;
+  $('#f-blocks').value = '';
   $('#sec-extra').open = false;
   syncExtra();
   setKind('web', false);
@@ -7785,7 +7892,10 @@ $('#add').onsubmit = async e => {
     no_tls: $('#f-notls').checked,
     behind_xray: $('#f-xray').checked,
     cert: $('#f-cert').value,
-    extra: $('#f-extra').value
+    extra: $('#f-extra').value,
+    aliases: $('#f-aliases').value.trim(),
+    no_encode: $('#f-noenc').checked,
+    blocks: $('#f-blocks').value
   };
   const editing = !!EDITING;
   busy = true;
@@ -9687,6 +9797,10 @@ ${C_B}ADD OPTIONS${C_OFF}
   --panel              preset for admin panels: implies --insecure --no-buffer
   --insecure           do not verify the backend's TLS cert (self-signed backends)
   --no-buffer          stream responses through (live stats, SSE, log tails)
+  --alias <names>      more names for the same site, e.g. www.example.com (comma list)
+  --no-encode          no compression (checkers that read the raw HTML, e.g. Enamad)
+  --blocks-file <f>    more Caddy blocks to keep in the site file as they are
+                       (an own http:// block for the site replaces the redirect)
   --host-header <v>    force the Host header sent upstream (routers want 127.0.0.1)
   --auto-cert          Caddy issues and renews the certificate itself, even
                        if certbot already has one (recommended)
