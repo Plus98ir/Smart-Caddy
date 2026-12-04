@@ -431,13 +431,14 @@ en:{
       ["Behind Xray or DNSGuard","When another program already owns :443, Caddy runs behind it on loopback with PROXY protocol, and the fallback row for x-ui is printed for you."],
       ["Configs behind Cloudflare","A secret path to an XHTTP or gRPC inbound (h2c) or to WebSocket / HTTPUpgrade, so the orange cloud hides your server's IP. The panel walks you through x-ui, Smart-Caddy and Cloudflare."]]],
     ["panel","A panel that explains itself","English and Persian, every field described",[
+      ["A panel you can read at a glance","Light and dark theme, one table of sites with search and filters, editing in a side drawer, adding a site in three steps with a preview of what a browser gets.","1.8.0"],
       ["Routes checked against x-ui","A route that goes to an x-ui inbound shows which inbound it is and warns when the two cannot connect: TLS on one side only, a path that does not match, Reality behind Caddy.","1.7.3"],
       ["Filled in from x-ui","Panel port, base path and subscription are read from x-ui itself, nothing to type."],
       ["Know which server you are on","A name, an icon (flags work) and a colour per server, in the tab, the favicon, the header and the sign-in page."],
       ["Updates with a changelog","Settings, Update shows what the next version brings and installs it in a few seconds. Sites stay up, no SSH needed.","1.7.2"],
       ["An activity log with diffs","Every change from the panel or the terminal: who, when, what it printed, and exactly which config lines changed."]]],
     ["stetho","Finds and fixes problems","Before your users notice them",[
-      ["doctor","Checks ports, binds, DNS, certificates, x-ui behind Caddy and whether Cloudflare or ArvanCloud sits in front, and prints the command that fixes each problem."],
+      ["doctor","Checks ports, binds, DNS, certificates, the Cloudflare token, x-ui behind Caddy and whether Cloudflare or ArvanCloud sits in front, and prints the command that fixes each problem."],
       ["xui fix","Puts the x-ui panel and subscription on 127.0.0.1, clears certificate fields Caddy does not need and sets the Sub URI. A backup is made first."],
       ["The real visitor IP, even behind Cloudflare","Only Cloudflare's own addresses are trusted for CF-Connecting-IP, so x-ui, Xray's gRPC and every app behind Caddy log the visitor and nobody can fake it."],
       ["HTTP/3 where it can work","When another program holds UDP 443 (Hysteria, for example), Caddy keeps to HTTP/1.1 and HTTP/2 there instead of failing after a reboot."],
@@ -582,13 +583,14 @@ fa:{
       ["پشت Xray یا DNSGuard","وقتی برنامهٔ دیگری پورت 443 را دارد، Caddy پشت آن روی loopback با PROXY protocol کار می‌کند و ردیف fallback برای x-ui برایت چاپ می‌شود."],
       ["کانفیگ‌های پشت Cloudflare","یک مسیر مخفی به اینباند XHTTP یا gRPC (h2c) یا WebSocket / HTTPUpgrade، تا ابر نارنجی IP سرورت را پنهان کند. پنل قدم‌به‌قدم x-ui، Smart-Caddy و Cloudflare را توضیح می‌دهد."]]],
     ["panel","پنلی که خودش توضیح می‌دهد","فارسی و انگلیسی، با توضیح هر فیلد",[
+      ["پنلی که با یک نگاه خوانده می‌شود","تم روشن و تیره، یک جدول سایت‌ها با جست‌وجو و فیلتر، ویرایش در کشوی کناری، و افزودن سایت در سه قدم با پیش‌نمایش آنچه مرورگر می‌بیند.","1.8.0"],
       ["بررسی مسیرها با x-ui","مسیری که به یک اینباند x-ui می‌رود نشان می‌دهد کدام اینباند است و اگر به هم وصل نشوند هشدار می‌دهد: TLS فقط در یک طرف، path ناجور، یا Reality پشت Caddy.","1.7.3"],
       ["پر کردن از روی x-ui","پورت پنل، مسیر پایه و ساب از خود x-ui خوانده می‌شوند؛ لازم نیست چیزی تایپ کنی."],
       ["همیشه بدان روی کدام سروری","برای هر سرور یک نام، یک آیکون (پرچم هم می‌شود) و یک رنگ؛ در تب مرورگر، favicon، بالای پنل و صفحهٔ ورود."],
       ["آپدیت با فهرست تغییرات","تنظیمات، به‌روزرسانی نشان می‌دهد نسخهٔ بعد چه چیزی می‌آورد و در چند ثانیه نصبش می‌کند. سایت‌ها روشن می‌مانند و SSH لازم نیست.","1.7.2"],
       ["گزارش تغییرات با diff","هر تغییر از پنل یا ترمینال: چه کسی، کی، چه خروجی‌ای داد، و دقیقاً کدام خطوط کانفیگ عوض شد."]]],
     ["stetho","مشکل را پیدا و درست می‌کند","قبل از این‌که کاربرهایت بفهمند",[
-      ["doctor","پورت‌ها، bindها، DNS، گواهی‌ها، x-ui پشت Caddy و این‌که Cloudflare یا ArvanCloud جلوی سایت است را بررسی می‌کند و برای هر مشکل دستور درست کردنش را می‌نویسد."],
+      ["doctor","پورت‌ها، bindها، DNS، گواهی‌ها، توکن کلودفلر، x-ui پشت Caddy و این‌که Cloudflare یا ArvanCloud جلوی سایت است را بررسی می‌کند و برای هر مشکل دستور درست کردنش را می‌نویسد."],
       ["xui fix","پنل و ساب x-ui را روی 127.0.0.1 می‌برد، فیلدهای گواهی‌ای را که Caddy لازم ندارد خالی می‌کند و Sub URI را تنظیم می‌کند. اول پشتیبان می‌گیرد."],
       ["IP واقعی بازدیدکننده، حتی پشت Cloudflare","فقط آدرس‌های خود Cloudflare برای CF-Connecting-IP معتبرند؛ پس x-ui، gRPC در Xray و هر برنامهٔ پشت Caddy خود کاربر را ثبت می‌کنند و کسی نمی‌تواند جعلش کند."],
       ["HTTP/3 فقط جایی که کار می‌کند","وقتی برنامهٔ دیگری (مثلاً Hysteria) پورت UDP 443 را دارد، Caddy آنجا روی HTTP/1.1 و HTTP/2 می‌ماند تا بعد از ریبوت از کار نیفتد."],

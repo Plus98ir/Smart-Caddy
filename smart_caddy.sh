@@ -20,10 +20,19 @@
 # =============================================================================
 set -euo pipefail
 
-VERSION="1.7.3"
+VERSION="1.8.0"
 SELF_NAME="smart-caddy"
 
 # --- changes (newest first; the panel shows the last two) ---
+# v1.8.0 | 2026-12-05
+#  en: A new look for the panel: a light and a dark theme (Auto follows your system), the side menu open with names, and quieter colours.
+#  fa: ظاهر تازهٔ پنل: تم روشن و تیره (حالت «خودکار» از سیستم تو پیروی می‌کند)، منوی کنار باز با اسم‌ها، و رنگ‌های آرام‌تر.
+#  en: Sites: one clear table with search and filters (warnings, CDN, panels). Click a site and it opens in a side drawer with the Save button always in view.
+#  fa: سایت‌ها: یک جدول خوانا با جست‌وجو و فیلتر (هشدار، CDN، پنل). با کلیک روی هر سایت، کشویی از کنار باز می‌شود و دکمهٔ ذخیره همیشه دیده می‌شود.
+#  en: Adding a site goes in three steps (site type, domain and backend, certificate), with a strip that shows what a browser will get.
+#  fa: افزودن سایت در سه قدم (نوع سایت، دامنه و مقصد، گواهی)، با یک نوار که نشان می‌دهد مرورگر چه چیزی می‌بیند.
+#  en: Cloudflare token check: when Cloudflare stops accepting the saved token, the dashboard, Settings, the Sites list and doctor say so - before certificates stop renewing.
+#  fa: بررسی توکن کلودفلر: اگر کلودفلر توکن ذخیره‌شده را دیگر قبول نکند، داشبورد، تنظیمات، فهرست سایت‌ها و doctor خبر می‌دهند - قبل از اینکه تمدید گواهی‌ها متوقف شود.
 # v1.7.3 | 2026-12-04
 #  en: Sites list: a route that goes to an x-ui inbound shows which inbound it is, and warns when the two cannot connect - for example a TLS inbound behind a plain backend, https:// to an inbound without TLS, a path that does not match, or Reality behind Caddy - with how to fix it.
 #  fa: فهرست سایت‌ها: مسیری که به یک اینباند x-ui می‌رود نشان می‌دهد کدام اینباند است و اگر این دو به هم وصل نشوند هشدار می‌دهد - مثلاً اینباند TLS پشت بک‌اند ساده، https:// به اینباند بدون TLS، مسیری که با اینباند یکی نیست، یا Reality پشت Caddy - همراه با راه درست کردنش.
