@@ -20,10 +20,13 @@
 # =============================================================================
 set -euo pipefail
 
-VERSION="1.7.2"
+VERSION="1.7.3"
 SELF_NAME="smart-caddy"
 
 # --- changes (newest first; the panel shows the last two) ---
+# v1.7.3 | 2026-12-04
+#  en: Sites list: a route that goes to an x-ui inbound shows which inbound it is, and warns when the two cannot connect - for example a TLS inbound behind a plain backend, https:// to an inbound without TLS, a path that does not match, or Reality behind Caddy - with how to fix it.
+#  fa: فهرست سایت‌ها: مسیری که به یک اینباند x-ui می‌رود نشان می‌دهد کدام اینباند است و اگر این دو به هم وصل نشوند هشدار می‌دهد - مثلاً اینباند TLS پشت بک‌اند ساده، https:// به اینباند بدون TLS، مسیری که با اینباند یکی نیست، یا Reality پشت Caddy - همراه با راه درست کردنش.
 # v1.7.2 | 2026-11-23
 #  en: What's new: the Update card shows what the last two versions changed, and what a new version brings before you install it. Right after an update a short note shows it once.
 #  fa: تازه‌ها: کارت به‌روزرسانی تغییرات دو نسخهٔ آخر را نشان می‌دهد و قبل از نصب می‌گوید نسخهٔ جدید چه چیزی دارد. بعد از هر به‌روزرسانی هم یک بار یک پیام کوتاه آن را نشان می‌دهد.
