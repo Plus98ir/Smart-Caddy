@@ -5144,6 +5144,7 @@ details.blk summary .grow{flex:1;min-width:0;overflow-wrap:anywhere}
 details.blk pre{margin-top:10px;max-height:360px}
 details.blk h4{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin:14px 0 6px}
 .log{max-height:max(420px,calc(100vh - 300px));overflow:auto;padding-inline-end:8px}
+#out{max-height:max(420px,calc(100vh - 340px))}
 .when{font-size:12.5px;color:var(--mut);white-space:nowrap;font-variant-numeric:tabular-nums}
 .cmd{font:12.5px/1.5 var(--mono);direction:ltr;unicode-bidi:isolate}
 
