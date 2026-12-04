@@ -2093,6 +2093,34 @@ cf_api() {
 	curl -fsS --max-time 15 -H "Authorization: Bearer $1" "https://api.cloudflare.com/client/v4$2"
 }
 
+# cf_token_check <token> - 0 Cloudflare accepts it, 1 refuses it (deleted,
+# expired, wrong), 2 could not ask (api.cloudflare.com unreachable)
+cf_token_check() {
+	local code
+	code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 -H "Authorization: Bearer $1" \
+		"https://api.cloudflare.com/client/v4/zones?per_page=1" 2>/dev/null)" || true
+	[[ "$code" == 200 ]] && return 0
+	[[ "$code" =~ ^4[0-9][0-9]$ ]] && return 1
+	return 2
+}
+
+# cf_token_report - one ok/warn line about the saved token, for status and doctor
+cf_token_report() {
+	local tok; tok="$(cf_token)"
+	if [[ -z "$tok" ]]; then
+		warn "no API token - certificates through Cloudflare DNS cannot be issued or renewed"
+		dim "fix: $SELF_NAME cloudflare token"; return
+	fi
+	local rc=0
+	cf_token_check "$tok" || rc=$?
+	case $rc in
+		0) ok "API token (...${tok: -4}) works - Cloudflare accepts it" ;;
+		1) warn "Cloudflare refuses the saved API token (...${tok: -4}) - deleted or expired; certificates through Cloudflare DNS cannot renew"
+		   dim "fix: make a new token (Zone - DNS - Edit, Zone - Zone - Read) and run: $SELF_NAME cloudflare token" ;;
+		*) warn "API token saved (...${tok: -4}), but api.cloudflare.com did not answer - could not check it" ;;
+	esac
+}
+
 # The Cloudflare zone a name belongs to, if the token can see it:
 # a.b.example.com -> b.example.com -> example.com
 cf_zone_for() {
@@ -2236,9 +2264,7 @@ cf_status() {
 	hdr "Cloudflare DNS certificates"
 	if cf_module_ok; then ok "Caddy has the Cloudflare DNS module"
 	else warn "Caddy has no Cloudflare DNS module  ->  $SELF_NAME cloudflare module"; fi
-	local tok; tok="$(cf_token)"
-	if [[ -n "$tok" ]]; then ok "API token saved (...${tok: -4}) in $CF_ENV"
-	else warn "no API token  ->  $SELF_NAME cloudflare token"; fi
+	cf_token_report
 	local s; s="$(cf_sites | tr '\n' ' ')"
 	if [[ -n "$s" ]]; then info "sites using it: $s"; else dim "no site uses it yet"; fi
 }
@@ -2734,8 +2760,7 @@ cmd_doctor() {
 			warn "Caddy lost its Cloudflare DNS module (a package upgrade?) - Caddy cannot start with these sites"
 			dim "fix: $SELF_NAME cloudflare module"
 		fi
-		if [[ -n "$(cf_token)" ]]; then ok "API token saved"
-		else warn "no API token - renewals will fail"; dim "fix: $SELF_NAME cloudflare token"; fi
+		cf_token_report
 	fi
 
 	hdr "6  certbot certificate access"
@@ -3412,6 +3437,17 @@ def caddy_cert_file(domain):
 
 CF_ENV = "/etc/smart-caddy-cloudflare.env"
 CF_CACHE = {"t": 0, "module": False}
+# Does Cloudflare still accept the saved token? Asked in the background every
+# 30 minutes (and at once when the token changes); None = not known yet.
+CF_TOK = {"t": 0, "hint": "", "valid": None, "busy": False}
+
+
+def cf_token_refresh(token, hint):
+    ok, why = cf_check_token(token)
+    valid = True if ok else (False if str(why).startswith("Cloudflare refused") else None)
+    if CF_TOK["hint"] == hint:
+        CF_TOK.update(valid=valid, t=time.time())
+    CF_TOK["busy"] = False
 
 
 def cf_state():
@@ -3425,15 +3461,22 @@ def cf_state():
         except Exception:
             CF_CACHE["module"] = False
         CF_CACHE["t"] = now
-    hint = ""
+    hint = token = ""
     try:
         with open(CF_ENV) as fh:
             m = re.search(r"^CF_API_TOKEN=(\S+)", fh.read(), re.M)
             if m:
-                hint = "..." + m.group(1)[-4:]
+                token = m.group(1)
+                hint = "..." + token[-4:]
     except OSError:
         pass
-    return {"module": CF_CACHE["module"], "token": bool(hint), "hint": hint}
+    if hint != CF_TOK["hint"]:
+        CF_TOK.update(hint=hint, valid=None, t=0)
+    if token and not CF_TOK["busy"] and now - CF_TOK["t"] > 1800:
+        CF_TOK.update(busy=True, t=now)
+        threading.Thread(target=cf_token_refresh, args=(token, hint), daemon=True).start()
+    return {"module": CF_CACHE["module"], "token": bool(hint), "hint": hint,
+            "valid": CF_TOK["valid"] if token else None}
 
 
 def cf_check_token(token):
@@ -5447,6 +5490,8 @@ html[dir=rtl] .stp button{padding:8px 8px 8px 14px}
     <div class="tile glass" id="t-cf-tile"><span data-t="tile_cf">Unmanaged in Caddyfile</span><b id="t-cf">&ndash;</b><small data-t="tile_cf_s"></small></div>
   </div>
 
+  <div class="note warn" id="cf-note" hidden style="margin-top:16px"><span id="cf-note-text"></span>
+    <button type="button" class="link go" data-goto="settings" data-t="cf_note_go">Open Settings</button></div>
   <div class="card glass" id="ports-note" hidden style="margin-top:16px">
     <h3 data-t="heads_up">Heads up</h3>
     <p id="ports-text" style="margin:0;font-size:14px;line-height:1.75;color:var(--mut)"></p>
@@ -5966,7 +6011,7 @@ en: {
   cf_d:'For domains Let\'s Encrypt cannot reach on ports 80/443 - a front proxy sending the name to Xray, a firewall, a CDN-only setup. With a Cloudflare API token Caddy proves the domain with a DNS record instead. Choose it per site in the form, or switch a site on the Certificates page; when the normal HTTP check fails, Smart Caddy also switches to it by itself.',
   cf_token:'API token', cf_save:'Check and save', cf_module:'Add the module to Caddy', cf_clear:'Remove token',
   cf_token_h:'Cloudflare -> My Profile -> API Tokens -> Create Token -> template <b>Edit zone DNS</b>, zones: the domains you need. Stored on this server only, readable by root alone; never shown again.',
-  cf_has_token:'token saved {0}', cf_no_token:'no token yet', cf_has_module:'Caddy has the Cloudflare module', cf_no_module:'Caddy has no Cloudflare module yet',
+  cf_has_token:'token saved {0}', cf_no_token:'no token yet', cf_ok_token:'token {0} works', cf_bad_token:'Cloudflare refuses token {0} - make a new one', cf_tag_bad:'Cloudflare token refused', cf_note_go:'Open Settings', cf_bad_note:'Cloudflare refuses the API token saved on this server (deleted or expired), so certificates that go through Cloudflare DNS cannot renew: {0}. Make a new token in Cloudflare (DNS - Edit and Zone - Read) and save it in Settings, Cloudflare DNS certificates. Caddy then renews on its own.', cf_has_module:'Caddy has the Cloudflare module', cf_no_module:'Caddy has no Cloudflare module yet',
   cf_saved:'Token works and is saved. Zones it can edit: {0}\n\nCaddy restarts once to load it. If Caddy has no Cloudflare module yet, add it with the button below the token.',
   confirm_cf_module:'Add the Cloudflare DNS module to Caddy?\n\nThe server downloads a Caddy build with the module (from caddyserver.com, or the ready-made Smart-Caddy build on GitHub, ~50 MB), keeps the old one as a backup and restarts Caddy - sites are down for a second. The caddy package is held so apt does not undo it.',
   cf_module_started:'Adding the module - this takes up to two minutes. Caddy restarts at the end; the result appears in the activity log, and this page updates by itself.',
@@ -6190,7 +6235,7 @@ fa: {
   cf_d:'برای دامنه‌هایی که Let\'s Encrypt از پورت ۸۰/۴۴۳ به آن‌ها نمی‌رسد - پروکسی جلویی که دامنه را به Xray می‌دهد، فایروال، یا فقط CDN. با توکن API کلودفلر، Caddy مالکیت دامنه را با یک رکورد DNS ثابت می‌کند. روش را برای هر سایت در فرم انتخاب کنید یا در صفحهٔ «گواهی‌ها» عوض کنید؛ اگر بررسی عادی HTTP شکست بخورد، Smart Caddy خودش هم به این روش می‌رود.',
   cf_token:'توکن API', cf_save:'بررسی و ذخیره', cf_module:'افزودن ماژول به Caddy', cf_clear:'حذف توکن',
   cf_token_h:'Cloudflare -> My Profile -> API Tokens -> Create Token -> قالب <b>Edit zone DNS</b> و دامنه‌های لازم. فقط روی همین سرور و فقط برای root ذخیره می‌شود و دیگر نمایش داده نمی‌شود.',
-  cf_has_token:'توکن ذخیره شده {0}', cf_no_token:'هنوز توکنی نیست', cf_has_module:'Caddy ماژول کلودفلر را دارد', cf_no_module:'Caddy هنوز ماژول کلودفلر ندارد',
+  cf_has_token:'توکن ذخیره شده {0}', cf_no_token:'هنوز توکنی نیست', cf_ok_token:'توکن {0} کار می‌کند', cf_bad_token:'کلودفلر توکن {0} را قبول نمی‌کند - یک توکن تازه بساز', cf_tag_bad:'توکن کلودفلر رد شد', cf_note_go:'باز کردن تنظیمات', cf_bad_note:'کلودفلر توکن API ذخیره‌شده روی این سرور را قبول نمی‌کند (پاک شده یا منقضی شده)، پس گواهی‌هایی که از راه DNS کلودفلر گرفته می‌شوند تمدید نمی‌شوند: {0}. در کلودفلر یک توکن تازه بساز (دسترسی ویرایش DNS و خواندن Zone) و در تنظیمات، بخش گواهی با DNS کلودفلر ذخیره کن. بعد Caddy خودش تمدید می‌کند.', cf_has_module:'Caddy ماژول کلودفلر را دارد', cf_no_module:'Caddy هنوز ماژول کلودفلر ندارد',
   cf_saved:'توکن کار می‌کند و ذخیره شد. دامنه‌هایی که می‌تواند ویرایش کند: {0}\n\nCaddy یک بار restart می‌شود تا توکن را بخواند. اگر Caddy هنوز ماژول کلودفلر ندارد، با دکمهٔ زیر توکن اضافه‌اش کنید.',
   confirm_cf_module:'ماژول DNS کلودفلر به Caddy اضافه شود؟\n\nسرور یک نسخهٔ Caddy همراه این ماژول را دانلود می‌کند (از caddyserver.com یا نسخهٔ آمادهٔ Smart-Caddy در GitHub، حدود ۵۰ مگابایت)، نسخهٔ قبلی را نگه می‌دارد و Caddy را restart می‌کند - سایت‌ها یک ثانیه قطع می‌شوند. بستهٔ caddy قفل می‌شود تا apt آن را برنگرداند.',
   cf_module_started:'در حال افزودن ماژول - تا دو دقیقه طول می‌کشد. در پایان Caddy restart می‌شود؛ نتیجه در گزارش تغییرات می‌آید و این صفحه خودش به‌روز می‌شود.',
@@ -6528,6 +6573,11 @@ function render(d){
   renderCf(d.cloudflare);
 
   SITES = d.sites;
+  const cfBad = !!(d.cloudflare && d.cloudflare.token && d.cloudflare.valid === false);
+  const cfSites = d.sites.filter(s => s.cert_via === 'cloudflare').map(s => s.domain);
+  $('#cf-note').hidden = !(cfBad && cfSites.length);
+  if (cfBad && cfSites.length)
+    $('#cf-note-text').innerHTML = t('cf_bad_note', cfSites.map(x => '<code>' + esc(x) + '</code>').join(', ')) + ' ';
   if (EDITING && !d.sites.some(x => x.domain === EDITING.domain)){ SEL = null; stopEdit(); }
   $('#tab-btn-reality').hidden = !d.xui;
   kindTexts();      // the x-ui button needs to know whether x-ui is here
@@ -6605,7 +6655,12 @@ function render(d){
     const cdn = !!s.sni || s.routes.some(r => r.kind === 'ws' || r.kind === 'h2c' || /^h2c:\/\//.test(r.target));
     const panel = !!(s.insecure || s.nobuffer);
     const tg = (cdn ? '<span class="tag cdn">CDN</span>' : '') + (panel ? '<span class="tag">' + esc(t('sd_panel')) + '</span>' : '')
-             + (!s.form_ok ? '<span class="tag warn">' + esc(t('tag_custom')) + '</span>' : '');
+             + (!s.form_ok ? '<span class="tag warn">' + esc(t('tag_custom')) + '</span>' : '')
+             + (cfBad && s.cert_via === 'cloudflare' ? '<span class="tag bad">' + esc(t('cf_tag_bad')) + '</span>' : '');
+    if (cfBad && s.cert_via === 'cloudflare'){
+      if (st === 'ok') st = 'warn';
+      notes += '<span class="tag bad">' + esc(t('cf_tag_bad')) + '</span>';
+    }
     ROWS.push({s, i, st, url, notes, backend, meta: meta.join(' · '), be, cert, tg,
       ccls: days < 7 ? 'bad' : days < 21 ? 'warn' : '',
       warn: st !== 'ok',
@@ -6763,7 +6818,8 @@ async function certVia(domain, to){
 function renderCf(cf){
   cf = cf || {};
   const tag = (good, txt) => '<span class="tag ' + (good ? 'ok' : 'warn') + '">' + esc(txt) + '</span>';
-  $('#cf-state').innerHTML = tag(cf.token, cf.token ? t('cf_has_token', cf.hint) : t('cf_no_token'))
+  $('#cf-state').innerHTML = (cf.token && cf.valid === false ? '<span class="tag bad">' + esc(t('cf_bad_token', cf.hint)) + '</span>'
+                           : tag(cf.token, !cf.token ? t('cf_no_token') : cf.valid ? t('cf_ok_token', cf.hint) : t('cf_has_token', cf.hint)))
                            + tag(cf.module, t(cf.module ? 'cf_has_module' : 'cf_no_module'));
   $('#cf-module').hidden = !cf.token || !!cf.module;
   $('#cf-clear').hidden = !cf.token;
