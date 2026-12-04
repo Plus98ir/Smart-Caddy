@@ -5262,7 +5262,7 @@ textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-m
 .sd-chips button.on{color:var(--ink);border-color:var(--stroke-2);background:var(--glass-3)}
 .sd-th,.sd-it{display:grid;grid-template-columns:10px minmax(180px,1.1fr) minmax(0,1.6fr) minmax(110px,.55fr) minmax(0,.8fr) 16px;
   gap:18px;align-items:center}
-.sd-th{padding:10px 20px;font-size:12px;color:var(--dim);border-bottom:1px solid var(--stroke)}
+.sd-th{padding:11px 20px;font-size:12.5px;font-weight:500;color:var(--mut);background:var(--glass-2);border-bottom:1px solid var(--stroke-2)}
 .sd-it{width:100%;padding:13px 20px;border:0;border-bottom:1px solid var(--stroke);border-radius:0;background:transparent;
   text-align:start;color:var(--ink);font-size:13.5px;font-weight:400}
 .sd-items .sd-it:last-of-type{border-bottom:0}
@@ -5287,7 +5287,7 @@ html[dir=rtl] .sd-it .chev{transform:scaleX(-1)}
 .sd-none{color:var(--dim);font-size:13px;padding:16px 20px}
 #dlist-wrap:not(:empty){margin-top:24px}
 /* edit drawer: slides in from the end side, the list stays behind it */
-.sd-drawer{position:fixed;top:0;bottom:0;inset-inline-end:0;z-index:60;width:min(1120px,94vw);background:var(--bg);
+.sd-drawer{position:fixed;top:0;bottom:0;inset-inline-end:0;z-index:60;width:min(94vw,max(1120px,56vw));background:var(--bg);
   border-inline-start:1px solid var(--stroke-2);overflow:auto;overscroll-behavior:contain;padding:0 28px;
   transform:translateX(100%);visibility:hidden;transition:transform .22s ease-out,visibility .22s}
 html[dir=rtl] .sd-drawer{transform:translateX(-100%)}
