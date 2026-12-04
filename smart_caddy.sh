@@ -4930,9 +4930,9 @@ html[lang=fa] .card h3{letter-spacing:0}
 .ovr:first-child{border-top:0;padding-top:0}
 .ovr .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ovr .v{color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:end}
-.bar{height:6px;border-radius:3px;background:var(--glass-3);overflow:hidden}
-.bar i{display:block;height:100%;border-radius:3px;background:var(--mut)}
-.bar i.warn{background:var(--warn)} .bar i.bad{background:var(--bad)}
+.dbar{height:6px;border-radius:3px;background:var(--glass-3);overflow:hidden}
+.dbar i{display:block;height:100%;border-radius:3px;background:var(--mut)}
+.dbar i.warn{background:var(--warn)} .dbar i.bad{background:var(--bad)}
 .svc{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--stroke);font-size:13.5px}
 .svc:first-child{border-top:0;padding-top:0}
 .svc .k{color:var(--mut);flex:1;min-width:0}
@@ -6526,7 +6526,7 @@ function renderOverview(d){
     const cls = c.days < 7 ? 'bad' : c.days < 21 ? 'warn' : '';
     const w = Math.max(3, Math.min(100, Math.round(c.days / 90 * 100)));
     return '<div class="ovr"><span class="nm ltr" title="' + esc(c.s.expires) + '">' + esc(c.s.domain) + '</span>'
-         + '<span class="bar"><i class="' + cls + '" style="width:' + w + '%"></i></span>'
+         + '<span class="dbar"><i class="' + cls + '" style="width:' + w + '%"></i></span>'
          + '<span class="v">' + bd(t('days_left', c.days)) + '</span></div>';
   }).join('') : '<div class="empty">' + esc(t('ov_none')) + '</div>';
 
