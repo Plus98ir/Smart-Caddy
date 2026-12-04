@@ -5929,7 +5929,9 @@ en: {
   th_auto:'Auto', th_dark:'Dark', th_light:'Light', th_auto_h:'Theme follows your system - click for dark', th_dark_h:'Dark theme - click for light', th_light_h:'Light theme - click for automatic',
   rw_tag:'will not connect', rw_note:'route does not fit its inbound',
   rw_sum:'These routes (section 2, Routes) will not connect to their x-ui inbound: {0}. Click one to see what is wrong and the button that fixes it.',
-  rw_fix_reality:'Open the Reality page',
+  rw_fix_reality:'Open the Reality page', rw_fix_reality_on443:'Delete this route',
+  rw_reality_on443:'This inbound is Reality and already reaches clients straight on port 443 (SNI {3}) - that is how your configs connect. This route through Caddy is never used and cannot work (Caddy cannot open Reality); delete it, the configs keep working.',
+  rw_deleted:'Route removed from the form - press Save to apply.',
   rw_this:'This route will not connect to that inbound:',
   rw_fix_tls_plain:'Fix: https:// + tick Admin panel', rw_fix_plain_https:'Fix: remove https://',
   rw_fix_verify:'Fix: tick Admin panel', rw_fix_need_h2c:'Fix: type XHTTP / gRPC',
@@ -6154,7 +6156,9 @@ fa: {
   th_auto:'خودکار', th_dark:'تیره', th_light:'روشن', th_auto_h:'تم مثل سیستم شماست - برای تیره کلیک کنید', th_dark_h:'تم تیره - برای روشن کلیک کنید', th_light_h:'تم روشن - برای خودکار کلیک کنید',
   rw_tag:'وصل نمی‌شود', rw_note:'مسیر با اینباندش جور نیست',
   rw_sum:'این مسیرها (بخش ۲، مسیرها) به اینباند x-ui خودشان وصل نمی‌شوند: {0}. روی هر کدام بزنید تا ببینید چه چیزی جور نیست و دکمهٔ درست کردنش کجاست.',
-  rw_fix_reality:'برو به صفحهٔ ریالیتی',
+  rw_fix_reality:'برو به صفحهٔ ریالیتی', rw_fix_reality_on443:'این مسیر را پاک کن',
+  rw_reality_on443:'این اینباند Reality است و همین الان مستقیم روی پورت 443 به کلاینت‌ها می‌رسد (SNI {3}) - کانفیگ‌های شما از همین راه وصل می‌شوند. این مسیر از طریق Caddy هیچ‌وقت استفاده نمی‌شود و کار هم نمی‌کند (Caddy نمی‌تواند Reality را باز کند)؛ پاکش کنید، کانفیگ‌ها کار می‌کنند.',
+  rw_deleted:'مسیر از فرم برداشته شد - برای اعمال، ذخیره را بزنید.',
   rw_this:'این مسیر به آن اینباند وصل نمی‌شود:',
   rw_fix_tls_plain:'درست کن: <bdi dir=ltr>https://</bdi> + تیک پنل مدیریتی', rw_fix_plain_https:'درست کن: <bdi dir=ltr>https://</bdi> را بردار',
   rw_fix_verify:'درست کن: تیک پنل مدیریتی', rw_fix_need_h2c:'درست کن: نوع XHTTP / gRPC',
@@ -7288,9 +7292,12 @@ function routeCheck(row){
   let h = '<div class="sline">' + t('sni_ib', '<bdi dir="ltr">' + esc(what) + '</bdi>') + '</div>';
   if (warn.length) h += '<div class="rw-head">' + esc(t('rw_this')) + '</div>';
   const ipath = normPath((ib.path || '').split('?')[0]);
-  for (const w of warn){
+  // a Reality inbound already routed straight to Xray on 443: this route is just unused
+  const on443 = ((STATE && STATE.direct) || []).filter(x => String(x.id) === String(ib.id)).map(x => x.name);
+  for (let w of warn){
+    if (w === 'rw_reality' && on443.length) w = 'rw_reality_on443';
     h += '<div class="rw-item"><span class="tag warn">' + esc(t('rw_tag')) + '</span><span class="msg">'
-       + esc(t(w, r.target.replace(/^\w+:\/\//, ''), ib.path || '-', r.path)) + '</span>'
+       + esc(t(w, r.target.replace(/^\w+:\/\//, ''), ib.path || '-', r.path, on443.join(', '))) + '</span>'
        + (w === 'rw_reality' && $('#tab-btn-reality').hidden ? '' : '<button type="button" class="rw-fix" data-w="' + w + '">'
        + t('rw_fix_' + w.slice(3), '<bdi dir="ltr">' + esc(ipath) + '</bdi>') + '</button>') + '</div>';
   }
@@ -7301,6 +7308,7 @@ function routeCheck(row){
 function routeCheckAll(){ document.querySelectorAll('#routes .route').forEach(routeCheck); rwSummary(); }
 function routeFix(row, w, ib){
   if (w === 'rw_reality'){ stopEdit(); setTab('reality'); return; }   // nothing in the route can fix it
+  if (w === 'rw_reality_on443'){ row.remove(); syncRoutes(); rwSummary(); toast(t('rw_deleted')); return; }
   const tg = row.querySelector('.r-target');
   const port =(/(\d{1,5})\/?$/.exec(rowRoute(row).target) || [])[1] || '';
   const kind = k => { row.querySelector('.r-kind input[value="' + k + '"]').checked = true; routeTexts(row); };
