@@ -5241,6 +5241,102 @@ textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-m
   background:var(--glass-2);color:var(--mut);font-size:12.5px}
 #btn-theme:hover{color:var(--ink);background:var(--glass-3)}
 #btn-theme svg{width:15px;height:15px}
+/* ---- console look: graphite, status dots, addresses in mono ---- */
+.dom,.dom a,.site code,.sd-it b,.asum .m,.sd-flow code{font-family:var(--mono);font-weight:500}
+.dom{font-size:14px}
+.sdot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--ok)}
+.sdot.warn{background:var(--warn)}
+.sdot.bad{background:var(--bad)}
+.sdot.off{background:var(--dim)}
+
+/* ---- sites: list + detail ---- */
+.sd{display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr);gap:16px;align-items:start}
+.sd-list{min-width:0;position:sticky;top:84px;display:flex;flex-direction:column;max-height:calc(100vh - 108px);padding:12px;border-radius:var(--r)}
+.sd-list input[type=search]{width:100%;padding:9px 12px;border:1px solid var(--stroke);border-radius:var(--r-sm);
+  background:var(--sunk);color:var(--ink);font:inherit;font-size:14px;margin:0 0 10px}
+.sd-list input[type=search]:focus{outline:none;border-color:var(--stroke-2);box-shadow:0 0 0 3px var(--hl)}
+.sd-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.sd-chips button{padding:4px 10px;font-size:12.5px;border-radius:8px;color:var(--mut);background:transparent;border:1px solid var(--stroke)}
+.sd-chips button i{display:inline-block;unicode-bidi:isolate;font-style:normal;font-family:var(--mono);font-size:11.5px;color:var(--dim);margin-inline-start:6px}
+.sd-chips button.on{color:var(--ink);border-color:var(--stroke-2);background:var(--glass-3)}
+.sd-items{overflow:auto;display:grid;gap:2px;align-content:start;margin:0 -4px;padding:0 4px}
+.sd-it{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:1px solid transparent;border-radius:var(--r-sm);
+  background:transparent;text-align:start;color:var(--ink)}
+.sd-it:hover{background:var(--glass-2)}
+.sd-it.on{background:var(--glass-3);border-color:var(--stroke-2)}
+.sd-it[hidden]{display:none}
+.sd-it .sd-d{display:grid;min-width:0;gap:2px}
+.sd-it b{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;text-align:start}
+html[dir=rtl] .sd-it b{text-align:right}
+.sd-it .sd-d span{font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sd-none{color:var(--dim);font-size:13px;padding:12px}
+.sd-pane{min-width:0}
+.sd-pick{display:grid;place-items:center;text-align:center;min-height:260px;color:var(--mut);font-size:14px;border-radius:var(--r);
+  border:1px dashed var(--stroke-2);padding:24px}
+.sd-h{padding:18px 20px;border-radius:var(--r);margin-bottom:16px}
+.sd-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.sd-top .sdot{width:10px;height:10px}
+.sd-top .dom{font-size:16px}
+.sd-top .acts{display:flex;gap:6px;flex-wrap:wrap}
+.sd-tags{margin-top:12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sd-tags .ssl{display:inline-flex;align-items:center;gap:6px}
+.sd-tags .tag{margin:0}
+.sd-flow{margin-top:12px;padding-top:12px;border-top:1px solid var(--stroke);font-size:13.5px;display:grid;gap:4px}
+#sd-form #form-card .stp,#sd-form #form-card .tab-head{display:none}
+#dlist-wrap:not(:empty){margin-top:24px}
+@media (max-width:900px){
+  .sd{grid-template-columns:minmax(0,1fr)}
+  .sd-list{position:static;max-height:none}
+  .sd-items{max-height:50vh}
+}
+
+/* ---- add: three steps + live summary ---- */
+.addgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:16px;align-items:start}
+.asum{position:sticky;top:84px;padding:18px 20px;border-radius:var(--r)}
+.asum h3{margin:0 0 12px;font-size:14px;font-weight:600;color:var(--ink);text-transform:none;letter-spacing:0}
+.asum dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;margin:0;font-size:13px}
+.asum dt{color:var(--dim)}
+.asum dd{margin:0;color:var(--ink);overflow-wrap:anywhere}
+.asum .m{direction:ltr;unicode-bidi:isolate}
+.asum .dash{color:var(--dim)}
+.asum .brw{margin-top:16px;padding:12px 14px;border-radius:var(--r-sm);background:var(--sunk);border:1px solid var(--stroke)}
+.asum .brw .u{font-family:var(--mono);font-size:12.5px;color:var(--ink);direction:ltr;text-align:left;overflow-wrap:anywhere}
+.asum .brw .p{font-size:12.5px;color:var(--mut);margin-top:6px;line-height:1.6}
+.asum .brw .r{font-family:var(--mono);font-size:12px;color:var(--mut);direction:ltr;text-align:left;margin-top:6px;overflow-wrap:anywhere}
+#sd-form .asum,body:has(#sd-form #form-card) .asum{display:none}
+.stp{display:flex;gap:8px;margin:0 0 16px;flex-wrap:wrap}
+.stp button{display:flex;align-items:center;gap:10px;padding:8px 14px 8px 8px;border-radius:var(--r-sm);font-size:13.5px;
+  color:var(--mut);background:transparent;border:1px solid var(--stroke)}
+html[dir=rtl] .stp button{padding:8px 8px 8px 14px}
+.stp i{font-style:normal;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-size:12.5px;
+  background:var(--glass-3);color:var(--mut);font-family:var(--mono)}
+.stp button.on{color:var(--ink);border-color:var(--stroke-2);background:var(--glass-2)}
+.stp button.on i{background:var(--acc);color:var(--acc-ink)}
+.stp button.done i{color:var(--ok)}
+#add:not([data-step]) .stp,#add:not([data-step]) #stp-back,#add:not([data-step]) #stp-next{display:none}
+#add[data-step="1"] [data-st]:not([data-st="1"]),
+#add[data-step="2"] [data-st]:not([data-st="2"]),
+#add[data-step="3"] [data-st]:not([data-st="3"]){display:none}
+#add[data-step="1"] #btn-add,#add[data-step="2"] #btn-add,#add[data-step="1"] #stp-back,#add[data-step="3"] #stp-next{display:none}
+#add[data-step] .sec + .sec{margin-top:16px}
+#add[data-step] #routes-sec,#add[data-step] [data-st="2"] ~ [data-st="2"]{margin-top:16px}
+/* kind choice: big cards with an icon and one line */
+#f-kind.kcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+#f-kind.kcards label{display:block;position:relative;padding:16px;border-radius:var(--r-sm);border:1px solid var(--stroke-2);background:var(--glass-2)}
+#f-kind.kcards label:has(input:checked){border-color:var(--acc);background:var(--glass-3);box-shadow:inset 0 0 0 1px var(--acc)}
+#f-kind.kcards input{position:absolute;opacity:0;pointer-events:none}
+#f-kind.kcards label[hidden]{display:none}
+#f-kind.kcards label:has(input:focus-visible){outline:2px solid var(--acc);outline-offset:2px}
+#f-kind .kc{display:grid;gap:4px}
+#f-kind .ki{width:22px;height:22px;color:var(--mut);margin-bottom:6px}
+#f-kind label:has(input:checked) .ki{color:var(--acc)}
+#f-kind .kc b{font-size:14px;font-weight:600;color:var(--ink)}
+#f-kind .kc small{font-size:12.5px;line-height:1.55;color:var(--mut)}
+#form-card.editing #f-kind.kcards{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+#form-card.editing #f-kind .kc small,#form-card.editing #f-kind .ki{display:none}
+#add.direct-mode[data-step="2"] #btn-add{display:inline-flex}
+#add.direct-mode[data-step="2"] #stp-next,#add.direct-mode #stp [data-go="3"]{display:none}
+@media (max-width:1100px){ .addgrid{grid-template-columns:minmax(0,1fr)} .asum{position:static} }
 </style>
 </head>
 <body>
@@ -5375,21 +5471,27 @@ textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-m
 <!-- ============================================================ add / edit -->
 <section class="tab" id="tab-add">
   <div class="tab-head"><div class="txt"><h2 id="form-title" data-t="form_add">Add a site</h2><p data-t="tab_add_d"></p></div></div>
+  <div class="addgrid"><div id="form-slot">
   <div id="form-card">
   <form id="add" autocomplete="off">
+    <div class="stp" id="stp">
+      <button type="button" data-go="1"><i>1</i><span data-t="st_1">What</span></button>
+      <button type="button" data-go="2"><i>2</i><span data-t="st_2">Address and routes</span></button>
+      <button type="button" data-go="3"><i>3</i><span data-t="st_3">Certificate and options</span></button>
+    </div>
     <div class="note" id="edit-note" hidden></div>
     <div class="note info" id="sni-note" hidden></div>
     <div class="note warn" id="rw-sum" hidden></div>
     <div class="note" id="drop-note" hidden><span id="drop-text"></span>
       <button type="button" class="link" id="drop-raw" data-t="open_code">Edit as code</button></div>
 
-    <div class="sec glass kindbox full-only">
+    <div class="sec glass kindbox full-only" data-st="1">
       <p class="what" data-t="what_t">What are you putting online?</p>
-      <div class="pills" id="f-kind">
-        <label><input type="radio" name="fkind" value="web" checked><span data-t="k_web">Website or app</span></label>
-        <label><input type="radio" name="fkind" value="panel"><span data-t="k_panel">x-ui panel</span></label>
-        <label><input type="radio" name="fkind" value="inbound"><span data-t="k_inbound">Xray config</span></label>
-        <label id="k-direct"><input type="radio" name="fkind" value="direct"><span data-t="k_direct">Xray config directly on 443</span></label>
+      <div class="pills kcards" id="f-kind">
+        <label><input type="radio" name="fkind" value="web" checked><span class="kc"><svg class="ki" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg><b data-t="k_web">Website or app</b><small data-t="k_web_d"></small></span></label>
+        <label><input type="radio" name="fkind" value="panel"><span class="kc"><svg class="ki" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M8 9v11"/></svg><b data-t="k_panel">x-ui panel</b><small data-t="k_panel_d"></small></span></label>
+        <label><input type="radio" name="fkind" value="inbound"><span class="kc"><svg class="ki" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 12 3.5 3.5 0 0 0 6 19z"/></svg><b data-t="k_inbound">Xray config</b><small data-t="k_inbound_d"></small></span></label>
+        <label id="k-direct"><input type="radio" name="fkind" value="direct"><span class="kc"><svg class="ki" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg><b data-t="k_direct">Xray config directly on 443</b><small data-t="k_direct_d"></small></span></label>
       </div>
       <div class="row" id="xui-row" hidden>
         <button type="button" class="primary" id="btn-xui" data-t="xui_fill">Fill in from x-ui on this server</button>
@@ -5399,14 +5501,14 @@ textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-m
       <details class="howto" id="howto" open><summary data-t="howto_t">How to fill this in</summary><div id="howto-body"></div></details>
     </div>
 
-    <div class="sec glass" id="direct-box" hidden>
+    <div class="sec glass" id="direct-box" data-st="2" hidden>
       <label for="d-ib" data-t="d_pick">Which x-ui inbound?</label>
       <select id="d-ib"></select>
       <div class="hint" id="d-hint"></div>
       <div class="note" id="d-note" hidden style="margin:12px 0 0"></div>
     </div>
 
-    <fieldset class="sec glass">
+    <fieldset class="sec glass" data-st="2">
       <legend><span class="num">1</span><span data-t="sec_basic">Address and backend</span></legend>
       <p class="sec-d" data-t="sec_basic_d"></p>
       <div class="grid">
@@ -5434,7 +5536,7 @@ textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-m
       </div>
     </fieldset>
 
-    <div class="sec glass" id="sni-box" hidden>
+    <div class="sec glass" id="sni-box" data-st="2" hidden>
       <p class="what" data-t="sb_t">This name belongs to an Xray config</p>
       <p class="sec-d" id="sb-d"></p>
       <div class="note warn" id="sb-nofb" hidden data-t="sb_nofb"></div>
@@ -5448,7 +5550,7 @@ textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-m
       <button type="button" class="link" id="sb-full" data-t="sb_full">Show the full form</button>
     </div>
 
-    <fieldset class="sec glass full-only">
+    <fieldset class="sec glass full-only" data-st="2">
       <legend><span class="num">2</span><span data-t="f_routes">Routes</span> <span class="opt sub" data-t="optional">(optional)</span></legend>
       <p class="sec-d" data-th="f_routes_h"></p>
       <div id="routes"></div>
@@ -5457,7 +5559,7 @@ textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-m
       <div class="hint" data-th="route_auto"></div>
     </fieldset>
 
-    <fieldset class="sec glass full-only">
+    <fieldset class="sec glass full-only" data-st="3">
       <legend><span class="num">3</span><span data-t="sec_opts">Certificate and options</span></legend>
       <p class="sec-d" data-t="sec_opts_d"></p>
       <div class="grid">
@@ -5479,7 +5581,7 @@ textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-m
       </div>
     </fieldset>
 
-    <fieldset class="sec glass full-only">
+    <fieldset class="sec glass full-only" data-st="3">
       <legend><span class="num">4</span><span data-t="sec_mode">Site type</span></legend>
       <p class="sec-d" data-t="sec_mode_d"></p>
       <div class="checks">
@@ -5492,13 +5594,15 @@ textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-m
       </div>
     </fieldset>
 
-    <details class="sec glass full-only" id="sec-extra">
+    <details class="sec glass full-only" id="sec-extra" data-st="3">
       <summary><span class="num">5</span><span data-t="sec_extra">Extra Caddy lines</span> <span class="opt sub" data-t="optional">(optional)</span></summary>
       <p class="sec-d" data-th="sec_extra_d"></p>
       <textarea id="f-extra" class="ltr" dir="ltr" spellcheck="false" autocomplete="off" placeholder="header -Server"></textarea>
     </details>
 
-    <div class="row">
+    <div class="row formnav">
+      <button type="button" id="stp-back" data-t="st_back">Back</button>
+      <button type="button" class="primary" id="stp-next" data-t="st_next">Next</button>
       <button type="submit" class="primary" id="btn-add" data-t="btn_add">Add site</button>
       <button type="button" class="link" id="btn-cancel" data-t="cancel" hidden>Cancel</button>
     </div>
@@ -5507,6 +5611,9 @@ textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-m
     <h3 id="form-out-title" data-t="output">Output</h3>
     <pre id="form-out"></pre>
   </div>
+  </div>
+  </div>
+  <aside class="asum glass" id="asum"></aside>
   </div>
 </section>
 
@@ -5832,7 +5939,7 @@ en: {
   cf_module_started:'Adding the module - this takes up to two minutes. Caddy restarts at the end; the result appears in the activity log, and this page updates by itself.',
   confirm_cf_clear:'Remove the Cloudflare token from this server?', done_ok:'Done',
   tab_overview_d:'The state of Caddy, your sites and their certificates at a glance. This page refreshes by itself every 20 seconds.',
-  tab_sites_d:'Every domain Caddy serves on this server. Edit opens it in the form; Config opens the raw Caddyfile text, which Caddy checks before anything is applied.',
+  tab_sites_d:'Every domain Caddy serves on this server. Pick one to see it and edit it beside the list; Config opens the raw Caddyfile text, which Caddy checks before anything is applied.',
   tab_add_d:'Put a domain online in four short steps. Only the domain and the main backend are required - everything else can stay as it is.',
   tile_sites_s:'domains served', tile_certs_s:'valid HTTPS certificates', tile_exp_s:'Caddy renews them by itself', tile_cf_s:'blocks you can import',
   qa_add:'Add a site', qa_add_d:'Point a domain at an app, a panel, a folder or another website.',
@@ -5845,6 +5952,14 @@ en: {
   rt_http:'HTTP / WS / HTTPUpgrade', rt_h2c:'XHTTP / gRPC (h2c)',
   what_t:'What are you putting online?',
   k_web:'Website or app', k_panel:'x-ui / 3x-ui panel', k_inbound:'Xray config through CDN', k_direct:'Xray config directly on 443',
+  k_web_d:'A port, a folder or another site on one domain', k_panel_d:'Panel port, path and sub read from x-ui itself',
+  k_inbound_d:'A hidden path to a WS / XHTTP inbound behind Cloudflare', k_direct_d:'Caddy hands the name straight to an x-ui inbound (Reality / TLS)',
+  st_1:'What', st_2:'Address and routes', st_3:'Certificate and options', st_next:'Next', st_back:'Back',
+  as_t:'Summary', as_kind:'Kind', as_domain:'Domain', as_target:'Backend', as_path:'Path', as_routes:'Routes', as_cert:'Certificate',
+  as_type:'Type', as_ib:'Inbound', as_brw:'A browser that opens this address gets {0}',
+  as_brw_none:'Type a domain and a backend to see what a browser gets', as_plain:'none, plain HTTP', as_xray:'held by Xray', as_web:'normal site',
+  sd_search:'Search', sd_all:'All', sd_warn:'Warnings', sd_cdn:'CDN', sd_panel:'Panels', sd_none:'No site matches',
+  sd_pick:'Pick a site on the list to see it and edit it here', sd_routes:'{0} routes', sd_route1:'1 route', sd_rw:'a route does not fit its inbound',
   howto_t:'How to fill this in',
   howto_web:'<ol><li><b>Domain</b>: the address visitors open, e.g. <code>app.example.com</code>. Its A record points at this server.</li><li><b>Main backend</b>: the app\'s port on this server, e.g. <code>8088</code> - or a folder (<code>/var/www/site</code>), another site (<code>example.com</code>) or <code>redirect:https://x.com</code>.</li><li><b>Routes</b> only when one path has to go somewhere else, e.g. <code>/dns-query/</code> → <code>8000</code>.</li><li>Save. Caddy gets the certificate by itself.</li></ol>',
   howto_panel:'<ol><li><b>Easiest</b>: put in the domain and press <b>Fill in from x-ui on this server</b> above - port, base path and subscription are filled in for you. The steps below are what it does.</li><li><b>In x-ui first</b> (Panel Settings): Listen IP <code>127.0.0.1</code>, and leave the panel\'s certificate and key fields <b>empty</b> - Caddy does HTTPS. The same on the Subscription tab.</li><li><b>Domain</b>: the panel\'s address, e.g. <code>panel.example.com</code>.</li><li><b>Panel port</b>: just the number, e.g. <code>2053</code> - never a path. If x-ui still has its own certificate, write <code>https://127.0.0.1:2053</code>.</li><li><b>Panel base path</b> (next to the port): the panel\'s <i>Web Base Path</i>, e.g. <code>/5wSobQvUFuNy4zBUcc</code>.</li><li><b>Subscription</b>: add a route of type <b>Web / Sub</b>: path = x-ui\'s <i>Sub Path</i> (e.g. <code>/sub/</code>), backend = the sub port (e.g. <code>2096</code>). In x-ui set <i>Sub URI</i> to <code>https://panel.example.com/sub/</code>.</li><li><b>Admin panel</b> (section 4) is ticked for you. Save, then open <code>https://panel.example.com/&lt;base path&gt;/</code>.</li></ol>',
@@ -6048,7 +6163,7 @@ fa: {
   cf_module_started:'در حال افزودن ماژول - تا دو دقیقه طول می‌کشد. در پایان Caddy restart می‌شود؛ نتیجه در گزارش تغییرات می‌آید و این صفحه خودش به‌روز می‌شود.',
   confirm_cf_clear:'توکن کلودفلر از این سرور حذف شود؟', done_ok:'انجام شد',
   tab_overview_d:'وضعیت Caddy، سایت‌ها و گواهی‌هایشان در یک نگاه. این صفحه هر ۲۰ ثانیه خودش به‌روز می‌شود.',
-  tab_sites_d:'همهٔ دامنه‌هایی که Caddy روی این سرور سرویس می‌دهد. «ویرایش» آن را در فرم باز می‌کند و «کانفیگ» متن خام Caddyfile را؛ Caddy قبل از اعمال، آن را بررسی می‌کند.',
+  tab_sites_d:'همهٔ دامنه‌هایی که Caddy روی این سرور سرویس می‌دهد. با کلیک روی هر کدام، کنار لیست می‌بینی و ویرایشش می‌کنی؛ «کانفیگ» متن خام Caddyfile را باز می‌کند و Caddy قبل از اعمال، آن را بررسی می‌کند.',
   tab_add_d:'یک دامنه را در چهار قدم کوتاه آنلاین کنید. فقط دامنه و مقصد اصلی لازم است؛ بقیه را می‌توانید همان‌طور که هست بگذارید.',
   tile_sites_s:'دامنهٔ فعال', tile_certs_s:'گواهی HTTPS معتبر', tile_exp_s:'Caddy خودش تمدیدشان می‌کند', tile_cf_s:'بلاک قابل وارد کردن',
   qa_add:'افزودن سایت', qa_add_d:'یک دامنه را به یک برنامه، پنل، پوشه یا سایت دیگر وصل کنید.',
@@ -6061,6 +6176,14 @@ fa: {
   rt_http:'HTTP / WS / HTTPUpgrade', rt_h2c:'XHTTP / gRPC (h2c)',
   what_t:'چه چیزی را آنلاین می‌کنید؟',
   k_web:'سایت یا برنامه', k_panel:'پنل x-ui / 3x-ui', k_direct:'کانفیگ Xray مستقیم روی 443', k_inbound:'کانفیگ Xray از طریق CDN',
+  k_web_d:'یک پورت، پوشه یا سایت دیگر روی یک دامنه', k_panel_d:'پورت پنل، مسیر و ساب از خود x-ui خوانده می‌شود',
+  k_inbound_d:'مسیر مخفی به اینباند WS / XHTTP پشت Cloudflare', k_direct_d:'Caddy اسم را مستقیم به یک اینباند x-ui می‌دهد (Reality / TLS)',
+  st_1:'چه چیزی؟', st_2:'آدرس و مسیرها', st_3:'گواهی و گزینه‌ها', st_next:'بعدی', st_back:'قبلی',
+  as_t:'خلاصه', as_kind:'نوع', as_domain:'دامنه', as_target:'مقصد', as_path:'مسیر', as_routes:'مسیرها', as_cert:'گواهی',
+  as_type:'حالت', as_ib:'اینباند', as_brw:'مرورگری که این آدرس را باز کند این را می‌بیند: {0}',
+  as_brw_none:'دامنه و مقصد را بنویس تا ببینی مرورگر چه می‌بیند', as_plain:'ندارد، HTTP ساده', as_xray:'دست Xray', as_web:'سایت معمولی',
+  sd_search:'جست‌وجو', sd_all:'همه', sd_warn:'هشدار', sd_cdn:'CDN', sd_panel:'پنل', sd_none:'سایتی پیدا نشد',
+  sd_pick:'یک سایت را از لیست انتخاب کن تا همین‌جا ببینی و ویرایشش کنی', sd_routes:'{0} مسیر', sd_route1:'1 مسیر', sd_rw:'یک مسیر به اینباندش نمی‌خورد',
   howto_t:'راهنمای پر کردن فرم',
   howto_web:'<ol><li><b>دامنه</b>: آدرسی که کاربر باز می‌کند، مثلاً <code>app.example.com</code>. رکورد A آن باید به IP همین سرور اشاره کند.</li><li><b>مقصد اصلی</b>: پورت برنامه روی همین سرور، مثلاً <code>8088</code>؛ یا یک پوشه (<code>/var/www/site</code>)، یک سایت دیگر (<code>example.com</code>) یا <code>redirect:https://x.com</code>.</li><li><b>مسیرها</b> فقط وقتی لازم است که یک مسیر باید جای دیگری برود، مثلاً <code>/dns-query/</code> ← <code>8000</code>.</li><li>ذخیره کنید. گواهی را Caddy خودش می‌گیرد.</li></ol>',
   howto_panel:'<ol><li><b>ساده‌ترین راه</b>: دامنه را بنویسید و دکمهٔ <b>پر کردن خودکار از x-ui همین سرور</b> را بالا بزنید؛ پورت، مسیر پایه و ساب خودکار پر می‌شوند. قدم‌های زیر همان کاری است که این دکمه انجام می‌دهد.</li><li><b>اول در x-ui</b> (تنظیمات پنل): Listen IP را <code>127.0.0.1</code> بگذارید و فیلدهای مسیر گواهی و کلید پنل را <b>خالی</b> کنید؛ HTTPS را Caddy می‌دهد. در تب Subscription هم همین کار را بکنید.</li><li><b>دامنه</b>: آدرس پنل، مثلاً <code>panel.example.com</code>.</li><li><b>پورت پنل</b>: فقط عدد، مثلاً <code>2053</code>؛ هیچ‌وقت مسیر ننویسید. اگر x-ui هنوز گواهی خودش را دارد بنویسید <code>https://127.0.0.1:2053</code>.</li><li><b>مسیر پایهٔ پنل</b> (کنار پورت): همان <i>Web Base Path</i> پنل، مثلاً <code>/5wSobQvUFuNy4zBUcc</code>.</li><li><b>ساب</b>: یک مسیر با نوع <b>وب / ساب</b> اضافه کنید: مسیر = <i>Sub Path</i> در x-ui (مثلاً <code>/sub/</code>)، مقصد = پورت ساب (مثلاً <code>2096</code>). در x-ui مقدار <i>Sub URI</i> را <code>https://panel.example.com/sub/</code> بگذارید.</li><li>تیک <b>پنل مدیریتی</b> (بخش ۴) خودکار زده شده است. ذخیره کنید و <code>https://panel.example.com/&lt;مسیر پایه&gt;/</code> را باز کنید.</li></ol>',
@@ -6181,6 +6304,7 @@ document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => {
 // ---------------------------------------------------------------- helpers
 let busy = false, STATE = null, LOG = null, SITES = [];
 let EDITING = null;          // the site object being edited, null while adding
+let SEL = null, FILT = 'all', ROWS = [];   // Sites tab: the picked domain, the filter chip, one row per site
 let XRAY_TOUCHED = false;    // once the user sets it themselves, stop guessing
 
 // ---------------------------------------------------------------- tabs
@@ -6189,6 +6313,7 @@ let TAB = 'overview';
 
 function setTab(name, push){
   if (!TABS.includes(name)) name = 'overview';
+  if (name === 'add' && EDITING){ SEL = null; stopEdit(); }   // the form goes back to adding
   if (name === 'caddyfile' && $('#tab-btn-caddyfile').hidden) name = 'sites';
   const moved = name !== TAB;
   TAB = name;
@@ -6208,7 +6333,7 @@ document.querySelectorAll('#tabs [data-tab]').forEach(b => b.onclick = () => { s
 
 // side menu: pinned open, or a rail that opens on hover (saved per browser); a drawer on phones
 let PIN = false;
-try { PIN = localStorage.getItem('sc-pin') === '1'; } catch(_) {}
+try { PIN = localStorage.getItem('sc-pin') !== '0'; } catch(_) {}   // open with names unless folded by hand
 function navTexts(){
   document.documentElement.classList.toggle('pin', PIN);
   const pin = $('#btn-pin');
@@ -6370,6 +6495,7 @@ function render(d){
   renderCf(d.cloudflare);
 
   SITES = d.sites;
+  if (EDITING && !d.sites.some(x => x.domain === EDITING.domain)){ SEL = null; stopEdit(); }
   $('#tab-btn-reality').hidden = !d.xui;
   kindTexts();      // the x-ui button needs to know whether x-ui is here
   $('#b-sites').textContent = d.sites.length;
@@ -6380,8 +6506,7 @@ function render(d){
     return;
   }
 
-  let h = '<div class="slist withhead"><div class="shead"><span>' + esc(t('th_domain')) + '</span><span>' + esc(t('th_backend'))
-        + '</span><span>' + esc(t('th_notes')) + '</span><span></span></div>';
+  ROWS = [];
   d.sites.forEach((s, i) => {
     const pth = s.paths.length ? s.paths[0] : '';
     const scheme = (s.cert === 'none') ? 'http://' : 'https://';
@@ -6425,29 +6550,104 @@ function render(d){
     }
     if (s.routes.some(r => (r.warn || []).length))
       notes += '<span class="tag warn">' + esc(t('rw_note')) + '</span>';
-    h += '<div class="site glass">'
-      +  '<div><span class="lbl">' + esc(t('th_domain')) + '</span>'
-      +  (s.name ? '<div class="sname">' + esc(s.name) + '</div>' : '')
-      +  '<div class="dom"><a class="ltr" href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(s.domain) + '</a></div></div>'
-      +  '<div><span class="lbl">' + esc(t('th_backend')) + '</span>' + backend + '</div>'
-      +  '<div><span class="lbl">' + esc(t('th_notes')) + '</span>' + notes + '</div>'
-      +  '<div class="acts">'
-      +  '<button class="link go edit" data-edit="' + i + '">' + esc(t('edit')) + '</button>'
-      +  (s.sni && sniIb.id ? '<button class="link" data-off="' + sniIb.id + '" data-port="' + esc(s.sni.split(':').pop()) + '">' + esc(t('rl_take')) + '</button>' : '')
-      +  '<button class="link go" data-raw="' + esc(s.domain) + '">' + esc(t('config')) + '</button>'
-      +  '<button class="link" data-del="' + esc(s.domain) + '">' + esc(t('remove')) + '</button></div>'
-      +  '</div>';
+    // one status dot: red = certificate under 7 days, yellow = something to look at
+    const days = s.expires ? Math.floor((Date.parse(s.expires) - Date.now()) / 864e5) : NaN;
+    const rw = s.routes.some(r => (r.warn || []).length);
+    let st = 'ok';
+    if (s.cert === 'pending' || s.cert === 'internal' || s.cert === 'certbot' || days < 21 || rw || !s.form_ok
+        || (s.sni && !s.sni_fallback)) st = 'warn';
+    if (days < 7) st = 'bad';
+    const meta = [];
+    if (s.name) meta.push(esc(s.name));
+    if (!isNaN(days)) meta.push(bd(t('days_left', days)));
+    if (rw) meta.push(esc(t('sd_rw')));
+    else if (s.routes.length) meta.push(bd(s.routes.length === 1 ? t('sd_route1') : t('sd_routes', s.routes.length)));
+    if (!meta.length) meta.push('<bdi dir="ltr">' + esc(s.target || '') + '</bdi>');
+    ROWS.push({s, i, st, url, notes, backend, meta: meta.join(' · '),
+      warn: st !== 'ok',
+      cdn: !!s.sni || s.routes.some(r => r.kind === 'ws' || r.kind === 'h2c' || /^h2c:\/\//.test(r.target)),
+      panel: !!(s.insecure || s.nobuffer),
+      acts: (s.sni && sniIb.id ? '<button class="link" data-off="' + sniIb.id + '" data-port="' + esc(s.sni.split(':').pop()) + '">' + esc(t('rl_take')) + '</button>' : '')
+          + '<button class="link go" data-raw="' + esc(s.domain) + '">' + esc(t('config')) + '</button>'
+          + '<button class="link" data-del="' + esc(s.domain) + '">' + esc(t('remove')) + '</button>'});
   });
-  $('#sites').innerHTML = h + '</div>' + dh;
+  sdRender(dh);
 
   document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => remove(b.dataset.del));
   document.querySelectorAll('#sites [data-off]').forEach(b => b.onclick = () => off443(b.dataset.off, b.dataset.port));
   document.querySelectorAll('[data-raw]').forEach(b => b.onclick = () => openRaw(b.dataset.raw));
   document.querySelectorAll('[data-cert]').forEach(b => b.onclick = () => toCaddy(b.dataset.cert));
   document.querySelectorAll('[data-renew]').forEach(b => b.onclick = () => renewCert(b.dataset.renew));
-  // Edit is always the form; what it cannot show is named in a note there,
-  // with a way to the code editor
-  document.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => startEdit(SITES[+b.dataset.edit]));
+  // a site picked before a save opens again with what was saved
+  if (SEL && !EDITING && TAB === 'sites'){
+    const s = SITES.find(x => x.domain === SEL);
+    if (s) startEdit(s); else { SEL = null; sdPaint(); }
+  }
+}
+
+// Sites tab: the list on one side, the picked site and its form on the other.
+// The frame is built once, so a refresh keeps the search text and the open form.
+function sdRender(dh){
+  if (!$('#sites .sd')){
+    $('#sites').innerHTML = '<div class="sd"><div class="sd-list glass"><input type="search" id="sd-q" autocomplete="off" spellcheck="false">'
+      + '<div class="sd-chips" id="sd-chips"></div><div class="sd-items" id="sd-items"></div></div>'
+      + '<div class="sd-pane"><div id="sd-head"></div><div id="sd-form"></div><div class="sd-pick" id="sd-pick"></div></div></div>'
+      + '<div id="dlist-wrap"></div>';
+    $('#sd-q').oninput = sdFilter;
+  }
+  $('#sd-q').placeholder = t('sd_search');
+  $('#sd-q').setAttribute('aria-label', t('sd_search'));
+  $('#sd-pick').textContent = t('sd_pick');
+  const c = {all: ROWS.length};
+  for (const k of ['warn', 'cdn', 'panel']) c[k] = ROWS.filter(r => r[k]).length;
+  if (FILT !== 'all' && !c[FILT]) FILT = 'all';
+  $('#sd-chips').innerHTML = ['all', 'warn', 'cdn', 'panel'].filter(k => k === 'all' || c[k]).map(k =>
+    '<button type="button" data-f="' + k + '"' + (FILT === k ? ' class="on"' : '') + '>' + esc(t('sd_' + k)) + '<i>' + c[k] + '</i></button>').join('');
+  document.querySelectorAll('#sd-chips [data-f]').forEach(b => b.onclick = () => {
+    FILT = b.dataset.f;
+    document.querySelectorAll('#sd-chips [data-f]').forEach(x => x.classList.toggle('on', x === b));
+    sdFilter();
+  });
+  $('#sd-items').innerHTML = ROWS.map(r =>
+    '<button type="button" class="sd-it" data-sel="' + r.i + '"><span class="sdot ' + r.st + '"></span>'
+    + '<span class="sd-d"><b>' + esc(r.s.domain) + '</b><span>' + r.meta + '</span></span></button>').join('')
+    + '<div class="sd-none" id="sd-none" hidden>' + esc(t('sd_none')) + '</div>';
+  document.querySelectorAll('#sd-items [data-sel]').forEach(b => b.onclick = () => {
+    const s = SITES[+b.dataset.sel];
+    if (s && !(EDITING && EDITING.domain === s.domain)) startEdit(s);
+  });
+  $('#dlist-wrap').innerHTML = dh;
+  sdFilter();
+  sdPaint();
+}
+function sdFilter(){
+  const q = ($('#sd-q').value || '').trim().toLowerCase();
+  let any = false;
+  document.querySelectorAll('#sd-items [data-sel]').forEach(b => {
+    const r = ROWS[+b.dataset.sel];
+    const hay = (r.s.domain + ' ' + (r.s.name || '') + ' ' + (r.s.target || '') + ' ' + r.s.routes.map(x => x.path + ' ' + x.target).join(' ')).toLowerCase();
+    b.hidden = !((FILT === 'all' || r[FILT]) && (!q || hay.includes(q)));
+    if (!b.hidden) any = true;
+  });
+  $('#sd-none').hidden = any;
+}
+function sdPaint(){
+  if (!$('#sd-head')) return;
+  const r = ROWS.find(x => x.s.domain === SEL);
+  document.querySelectorAll('#sd-items [data-sel]').forEach(b => b.classList.toggle('on', !!r && +b.dataset.sel === r.i));
+  $('#sd-pick').hidden = !!r;
+  if (!r){ $('#sd-head').innerHTML = ''; return; }
+  $('#sd-head').innerHTML = '<div class="sd-h glass"><div class="sd-top"><span class="sdot ' + r.st + '"></span><div>'
+    + (r.s.name ? '<div class="sname">' + esc(r.s.name) + '</div>' : '')
+    + '<div class="dom"><a class="ltr" href="' + esc(r.url) + '" target="_blank" rel="noopener">' + esc(r.s.domain) + '</a></div></div>'
+    + '<span class="grow"></span><div class="acts">' + r.acts + '</div></div>'
+    + '<div class="sd-tags">' + r.notes + '</div><div class="sd-flow">' + r.backend + '</div></div>';
+  const h = $('#sd-head');
+  h.querySelectorAll('[data-del]').forEach(b => b.onclick = () => remove(b.dataset.del));
+  h.querySelectorAll('[data-off]').forEach(b => b.onclick = () => off443(b.dataset.off, b.dataset.port));
+  h.querySelectorAll('[data-raw]').forEach(b => b.onclick = () => openRaw(b.dataset.raw));
+  h.querySelectorAll('[data-cert]').forEach(b => b.onclick = () => toCaddy(b.dataset.cert));
+  h.querySelectorAll('[data-renew]').forEach(b => b.onclick = () => renewCert(b.dataset.renew));
 }
 
 // Where each certificate and key sit on disk, ready to paste into x-ui, Xray
@@ -6658,6 +6858,7 @@ async function remove(domain){
   busy = false;
   toast(r.ok ? t('removed', domain) : t('remove_failed', domain), !r.ok);
   show(t('remove') + ' ' + domain, r.out, !r.ok);
+  if (SEL === domain) SEL = null;
   if (EDITING && EDITING.domain === domain) stopEdit();
   refresh();
 }
@@ -7051,6 +7252,7 @@ $('#btn-xui').onclick = async () => {
   if ((x.web_listen || '') !== '127.0.0.1' || (x.sub && (x.sub.listen || '') !== '127.0.0.1')) h += '<br>' + t('xui_listen');
   $('#xui-note').innerHTML = h;
   $('#xui-note').hidden = false;
+  if (+$('#add').dataset.step === 1) stepSet(2);
   $('#f-domain').readOnly ? $('#f-target').focus() : $('#f-domain').focus();
 };
 
@@ -7069,7 +7271,7 @@ function formTexts(){
   $('#name-list').innerHTML = t('name_ideas').split('|').map(n => '<option value="' + esc(n) + '">').join('');
   if (EDITING && EDITING.unknown && EDITING.unknown.length)
     $('#drop-text').innerHTML = t('note_drop', EDITING.unknown.map(u => '<code>' + esc(u) + '</code>').join(', '));
-  kindTexts();
+  kindTexts();  asum();
 }
 
 // names :443 hands straight to an x-ui inbound that have no site here (Reality, mostly)
@@ -7294,15 +7496,18 @@ function startEdit(s){
   if (sniSimple(s)){ sbSet(s); sbOn(true); } else sbOn(false);
   $('#sni-note').innerHTML = s.sni && !sniSimple(s) ? t('sni_edit_note', '<code>' + esc(s.sni) + '</code>') : '';
   $('#sni-note').hidden = !(s.sni && !sniSimple(s));
-  // edit in a window over the current page, like Config, instead of jumping to the Add tab
-  $('#edit-dlg').appendChild($('#form-card'));
-  if (!$('#edit-dlg').open) $('#edit-dlg').showModal();
-  $('#f-target').focus({preventScroll:true});
+  // edit beside the list, in the Sites tab
+  SEL = s.domain;
+  if (TAB !== 'sites') setTab('sites');
+  $('#sd-form').appendChild($('#form-card'));
+  stepSet(0);
+  sdPaint();
+  if (matchMedia('(max-width:900px)').matches) $('#sd-head').scrollIntoView({behavior:'smooth', block:'start'});
 }
 
 function stopEdit(){
   EDITING = null;
-  $('#tab-add').appendChild($('#form-card'));
+  $('#form-slot').appendChild($('#form-card'));
   if ($('#edit-dlg').open) $('#edit-dlg').close();
   $('#add').reset();
   $('#routes').innerHTML = '';
@@ -7326,13 +7531,89 @@ function stopEdit(){
   $('#sni-note').hidden = true;
   sbOn(false);
   formTexts();
+  stepSet(1);
+  sdPaint();
 }
+
+// Adding goes in three steps: what, address and routes, certificate and options.
+function stepSet(n){
+  const f = $('#add');
+  if (!n){ delete f.dataset.step; return; }
+  f.dataset.step = n;
+  document.querySelectorAll('#stp [data-go]').forEach(b => {
+    const g = +b.dataset.go;
+    b.classList.toggle('on', g === n);
+    b.classList.toggle('done', g < n);
+    b.setAttribute('aria-current', g === n ? 'step' : 'false');
+  });
+  asum();
+}
+function stepNext(){
+  const n = +$('#add').dataset.step || 1;
+  if (n === 2){
+    for (const el of document.querySelectorAll('#add [data-st="2"] input, #add [data-st="2"] select'))
+      if (el.offsetParent && !el.checkValidity()){ el.reportValidity(); return false; }
+  }
+  if (n >= 3) return false;
+  stepSet(n + 1);
+  window.scrollTo({top: 0, behavior: 'smooth'});
+  return true;
+}
+$('#stp-next').onclick = stepNext;
+$('#stp-back').onclick = () => { stepSet(Math.max(1, (+$('#add').dataset.step || 1) - 1)); window.scrollTo({top: 0, behavior: 'smooth'}); };
+document.querySelectorAll('#stp [data-go]').forEach(b => b.onclick = () => {
+  const g = +b.dataset.go;
+  if (g <= (+$('#add').dataset.step || 1)) return stepSet(g);
+  while ((+$('#add').dataset.step || 1) < g && stepNext());
+});
+// Enter in a field moves on a step instead of saving half a form
+$('#add').addEventListener('submit', e => {
+  const n = +$('#add').dataset.step;
+  if (n && n < 3 && !($('#add').classList.contains('direct-mode') && n === 2)){
+    e.preventDefault(); e.stopImmediatePropagation(); stepNext();
+  }
+}, true);
+
+// what the site will be, kept up to date beside the form
+function asum(){
+  const box = $('#asum');
+  if (!box) return;
+  const k = siteKind();
+  const dom = $('#f-domain').value.trim().toLowerCase();
+  const tg = $('#f-target').value.trim();
+  const pth = $('#f-path').value.trim();
+  const rts = readRoutes().filter(r => r.path && r.target);
+  const notls = $('#f-notls').checked, xray = $('#f-xray').checked;
+  const dash = '<span class="dash">—</span>';
+  const m = v => v ? '<span class="m">' + esc(v) + '</span>' : dash;
+  const rows = [[t('as_kind'), esc(t('k_' + k))], [t('as_domain'), m(dom)]];
+  if (k === 'direct'){
+    const o = $('#d-ib').selectedOptions[0];
+    rows.push([t('as_ib'), o && $('#d-ib').value !== '' ? bd(o.textContent) : dash]);
+  } else {
+    rows.push([t('as_target'), m(tg)]);
+    if (pth) rows.push([t('as_path'), m(pth)]);
+    rows.push([t('as_routes'), rts.length ? String(rts.length) : dash]);
+    rows.push([t('as_cert'), bd(notls ? t('as_plain') : xray ? t('as_xray') : ($('#f-cert').selectedOptions[0] || {}).textContent || '')]);
+    rows.push([t('as_type'), esc([$('#f-panel').checked && t('c_panel'), notls && t('c_notls'), xray && t('c_xray')].filter(Boolean).join(' · ') || t('as_web'))]);
+  }
+  const host = dom || 'example.com';
+  let brw = '<div class="u">' + esc((notls ? 'http://' : 'https://') + host + (pth ? pth.replace(/\/?$/, '/') : '/')) + '</div>';
+  if (k !== 'direct')
+    brw += '<div class="p">' + (dom && tg ? t('as_brw', '<bdi dir="ltr" class="m">' + esc(tg) + '</bdi>') : esc(t('as_brw_none'))) + '</div>';
+  for (const r of rts) brw += '<div class="r">' + esc(host + r.path) + ' → ' + esc(r.target) + '</div>';
+  box.innerHTML = '<h3>' + esc(t('as_t')) + '</h3><dl>'
+    + rows.map(([a, b]) => '<dt>' + esc(a) + '</dt><dd>' + b + '</dd>').join('') + '</dl><div class="brw">' + brw + '</div>';
+}
+$('#add').addEventListener('input', asum);
+$('#add').addEventListener('change', asum);
+$('#add').addEventListener('click', () => setTimeout(asum, 0));
 
 // No certificate to choose when the site is plain HTTP or Xray holds it.
 function syncCert(){ $('#f-cert').disabled = $('#f-notls').checked || $('#f-xray').checked; }
 $('#f-xray').onchange = () => { XRAY_TOUCHED = true; syncCert(); };
 $('#f-notls').onchange = syncCert;
-$('#btn-cancel').onclick = stopEdit;
+$('#btn-cancel').onclick = () => { SEL = null; stopEdit(); };
 $('#edit-close').onclick = () => { if (!busy) stopEdit(); };
 // Esc closes the window too, but not while a save is running
 $('#edit-dlg').addEventListener('cancel', e => { if (busy) e.preventDefault(); });
