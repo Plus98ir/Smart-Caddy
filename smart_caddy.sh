@@ -3805,6 +3805,75 @@ def direct_routes():
     return out
 
 
+def xui_inbound_ports():
+    """port -> what the x-ui inbound on that port speaks (security, transport,
+    path), so a site route can be checked against it. Empty without x-ui."""
+    out = {}
+    if not os.path.isfile(XUI_DB):
+        return out
+    try:
+        import sqlite3
+        con = sqlite3.connect(f"file:{XUI_DB}?mode=ro", uri=True, timeout=3)
+        rows = con.execute("select id, remark, port, stream_settings from inbounds").fetchall()
+        con.close()
+    except Exception:
+        return out
+    for i, remark, port, ss in rows:
+        try:
+            st = json.loads(ss or "{}")
+        except ValueError:
+            st = {}
+        net = str(st.get("network") or "tcp")
+        conf = st.get(net + "Settings") or st.get({"splithttp": "xhttpSettings"}.get(net, ""), {}) or {}
+        path = str(conf.get("path") or conf.get("serviceName") or "") if isinstance(conf, dict) else ""
+        out[int(port or 0)] = {"id": i, "remark": remark or "", "sec": str(st.get("security") or "none"),
+                               "net": net, "path": path}
+    return out
+
+
+def route_problems(target, path, insecure, ib):
+    """Why Caddy -> x-ui inbound cannot work for this route, as message keys.
+    Plain HTTP to a TLS inbound answers 400 ('HTTP request to an HTTPS
+    server'); TLS to a plain inbound fails the handshake (502)."""
+    if not ib:
+        return []
+    https = target.startswith("https://")
+    h2c = target.startswith("h2c://")
+    warn = []
+    if ib["sec"] == "reality":
+        return ["rw_reality"]
+    if ib["sec"] == "tls" and not https:
+        warn.append("rw_tls_plain")
+    elif https and ib["sec"] != "tls":
+        warn.append("rw_plain_https")
+    elif https and not insecure:
+        warn.append("rw_verify")
+    grpc_like = ib["net"] in ("xhttp", "splithttp", "grpc")
+    if grpc_like and not h2c and ib["sec"] != "tls":
+        warn.append("rw_need_h2c")
+    elif h2c and ib["net"] in ("ws", "httpupgrade"):
+        warn.append("rw_no_h2c")
+    ip = ib["path"].split("?")[0]
+    rp = (path or "").rstrip("*").rstrip("/")
+    if ip and rp and ib["net"] != "grpc" and not ip.startswith(rp):
+        warn.append("rw_path")
+    return warn
+
+
+def check_routes(info, ibs):
+    """Adds to each route the x-ui inbound its backend port belongs to and
+    what does not fit between them (see route_problems)."""
+    for r in info["routes"]:
+        t = r["target"]
+        m = re.fullmatch(r"(?:(?:https?|h2c)://)?(?:127\.0\.0\.1|localhost|\[::1\])?:?(\d{1,5})/?", t)
+        ib = ibs.get(int(m.group(1))) if m else None
+        if not ib:
+            continue
+        r["inbound"] = {"id": ib["id"], "remark": ib["remark"], "sec": ib["sec"],
+                        "net": ib["net"], "path": ib["path"]}
+        r["warn"] = route_problems(t, r["path"], info["insecure"], ib)
+
+
 def read_sites():
     sites = []
     try:
@@ -3812,6 +3881,7 @@ def read_sites():
     except OSError:
         return sites
     routed = sni_routes()
+    ibs = xui_inbound_ports()
 
     for name in names:
         domain = name[:-6]
@@ -3824,6 +3894,7 @@ def read_sites():
         info = parse_site(text)
         if info["host_header"] == domain:      # same as {host}: nothing forced
             info["host_header"] = ""
+        check_routes(info, ibs)
 
         cert, expires, cert_file, key_file = "auto", None, "", ""
         m = re.search(r"^\s*tls\s+(/\S+)\s+(/\S+)", text, re.M)
@@ -5582,6 +5653,14 @@ en: {
   sni_fb_h:'The SNI router sends :443 for this name to Xray ({0}). What Xray does not take itself (a browser) falls back to Caddy on 127.0.0.1:{1}, so the backend above still answers.',
   sni_nofb_h:'The SNI router sends :443 for this name to Xray ({0}) and that inbound cannot fall back to Caddy (only VLESS / Trojan over TCP + TLS can) - only Xray clients get through.',
   tag_path:'path', tag_behind_xray:'behind Xray', tag_unbuffered:'unbuffered', tag_insecure:'insecure upstream',
+  rw_tag:'will not connect', rw_note:'route does not fit its inbound',
+  rw_tls_plain:'The x-ui inbound has TLS, but Caddy talks plain HTTP to it (it answers 400). Either write the backend as https://{0} and tick "Admin panel" (= insecure upstream), or set Security to none in the inbound and give the links TLS in x-ui (External Proxy: Force TLS + SNI = this domain).',
+  rw_plain_https:'The backend is https:// but the x-ui inbound has no TLS (the handshake fails, 502). Write it without https:// ({0}).',
+  rw_verify:'The inbound has its own TLS: tick "Admin panel" (= insecure upstream), or Caddy rejects its certificate (502).',
+  rw_need_h2c:'The inbound is XHTTP / gRPC: choose the type "XHTTP / gRPC" for this route.',
+  rw_no_h2c:'The inbound is WebSocket / HTTPUpgrade: choose the type "WebSocket / HTTPUpgrade" for this route, not XHTTP / gRPC.',
+  rw_path:'The inbound\'s path is {1}, this route is {2}: they must match.',
+  rw_reality:'This inbound is Reality: it cannot sit behind Caddy (use "Xray config directly on 443").',
   tag_custom:'custom config', tag_imported:'imported', routes_n:'{0} routes',
   cf_title:'Found in Caddyfile', import_all:'Import all', import:'Import', lines:'lines',
   cf_hint:'Sites written straight into the Caddyfile. Importing moves each block unchanged into its own file, so it is served exactly as before and becomes editable here.',
@@ -5780,6 +5859,14 @@ fa: {
   sni_fb_h:'مسیریاب SNI ترافیک :443 این نام را به Xray ({0}) می‌دهد. هرچه Xray خودش برندارد (مثلاً مرورگر) از راه fallback به Caddy روی 127.0.0.1:{1} برمی‌گردد، پس همین بک‌اند جواب می‌دهد.',
   sni_nofb_h:'مسیریاب SNI ترافیک :443 این نام را به Xray ({0}) می‌دهد و آن اینباند نمی‌تواند به Caddy برگرداند (فقط VLESS / Trojan روی TCP + TLS می‌تواند) - فقط کلاینت‌های Xray وصل می‌شوند.',
   tag_path:'مسیر', tag_behind_xray:'پشت Xray', tag_unbuffered:'بدون بافر', tag_insecure:'بک‌اند بدون بررسی گواهی',
+  rw_tag:'وصل نمی‌شود', rw_note:'مسیر با اینباندش جور نیست',
+  rw_tls_plain:'اینباند x-ui روی TLS است، ولی Caddy با HTTP ساده به آن وصل می‌شود (جواب 400). یا بک‌اند را https://{0} بنویسید و تیک «پنل مدیریتی» (= بک‌اند بدون بررسی گواهی) را بزنید، یا Security اینباند را none کنید و TLS لینک‌ها را در x-ui بدهید (External Proxy: Force TLS و SNI = همین دامنه).',
+  rw_plain_https:'بک‌اند https:// است ولی اینباند x-ui TLS ندارد (اتصال TLS شکست می‌خورد، 502). آن را بدون https:// بنویسید ({0}).',
+  rw_verify:'اینباند TLS خودش را دارد: تیک «پنل مدیریتی» (= بک‌اند بدون بررسی گواهی) را بزنید، وگرنه Caddy گواهی آن را رد می‌کند (502).',
+  rw_need_h2c:'اینباند XHTTP / gRPC است: نوع این مسیر را «XHTTP / gRPC» بگذارید.',
+  rw_no_h2c:'اینباند WebSocket / HTTPUpgrade است: نوع این مسیر را «WebSocket / HTTPUpgrade» بگذارید، نه XHTTP / gRPC.',
+  rw_path:'مسیر اینباند {1} است و این مسیر {2}: باید یکی باشند.',
+  rw_reality:'این اینباند Reality است و پشت Caddy کار نمی‌کند (از «کانفیگ Xray مستقیم روی 443» استفاده کنید).',
   tag_custom:'کانفیگ سفارشی', tag_imported:'واردشده', routes_n:'{0} مسیر',
   cf_title:'پیداشده در Caddyfile', import_all:'وارد کردن همه', import:'وارد کردن', lines:'خطوط',
   cf_hint:'سایت‌هایی که مستقیم داخل Caddyfile نوشته شده‌اند. وارد کردن، هر بلاک را بدون هیچ تغییری به فایل جداگانهٔ خودش منتقل می‌کند؛ سایت دقیقاً مثل قبل سرویس می‌دهد و از اینجا قابل ویرایش می‌شود.',
@@ -6212,9 +6299,21 @@ function render(d){
               + '<div class="sline" title="' + esc(t('sni_ib_h')) + '">' + t('sni_ib', what) + '</div>'
               + '<div class="sline">' + t('sni_brw', sniSees(s)) + '</div>';
     }
-    for (const r of s.routes)
+    for (const r of s.routes){
       backend += '<div class="rt ltr"><code>' + esc(r.path) + '</code> → <code>' + esc(r.target) + '</code>'
               +  (/^h2c:\/\//.test(r.target) ? ' <span class="tag cdn">XHTTP / gRPC</span>' : '') + '</div>';
+      // the x-ui inbound on that port and what does not fit between the two
+      if (r.inbound){
+        const ib = r.inbound;
+        const what = '#' + ib.id + (ib.remark ? ' ' + ib.remark : '') + ' · ' + ib.net + ' · ' + ib.sec;
+        backend += '<div class="sline">' + t('sni_ib', '<bdi dir="ltr">' + esc(what) + '</bdi>') + '</div>';
+        for (const w of (r.warn || []))
+          backend += '<div class="sline"><span class="tag warn">' + esc(t('rw_tag')) + '</span> '
+                  +  esc(t(w, r.target.replace(/^\w+:\/\//, ''), ib.path || '-', r.path)) + '</div>';
+      }
+    }
+    if (s.routes.some(r => (r.warn || []).length))
+      notes += '<span class="tag warn">' + esc(t('rw_note')) + '</span>';
     h += '<div class="site glass">'
       +  '<div><span class="lbl">' + esc(t('th_domain')) + '</span>'
       +  (s.name ? '<div class="sname">' + esc(s.name) + '</div>' : '')
