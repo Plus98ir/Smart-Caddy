@@ -4621,7 +4621,7 @@ window.scTheme=function(){var o=['auto','dark','light'],n=o[(o.indexOf(d.getAttr
 @font-face{font-family:"Flags";font-display:swap;unicode-range:U+1F1E6-1F1FF,U+1F3F4,U+E0062-E007F;
   src:url("https://cdn.jsdelivr.net/npm/country-flag-emoji-polyfill@0.1.8/dist/TwemojiCountryFlags.woff2") format("woff2")}
 :root{
-  --bg:#0c0d10; --card:#131519; --ink:#eceef2; --mut:#a3a8b3; --line:rgba(226,230,238,.1);
+  --bg:#16181d; --card:#1d2026; --ink:#eceef2; --mut:#a3a8b3; --line:rgba(226,230,238,.1);
   --acc:#8f80ff; --acc-2:#52c3ff; --acc-ink:#0b0c10; --bad:#ff7d8c; --sunk:rgba(0,0,0,.3); --hl:rgba(255,255,255,.08); color-scheme:dark;
 }
 html[data-theme=light]{--bg:#f4f5f7; --card:#fff; --ink:#15181e; --mut:#4f5664; --line:rgba(20,24,33,.12); --bad:#cf3f4d; --sunk:#f1f2f5; --hl:rgba(20,24,33,.06); color-scheme:light}
@@ -4801,8 +4801,8 @@ window.scTheme=function(){var o=['auto','dark','light'],n=o[(o.indexOf(d.getAttr
 @font-face{font-family:"Flags";font-display:swap;unicode-range:U+1F1E6-1F1FF,U+1F3F4,U+E0062-E007F;
   src:url("https://cdn.jsdelivr.net/npm/country-flag-emoji-polyfill@0.1.8/dist/TwemojiCountryFlags.woff2") format("woff2")}
 :root{
-  --bg:#0c0d10; --glass:#131519; --glass-2:#1a1c21; --glass-3:#23262c;
-  --stroke:rgba(226,230,238,.08); --stroke-2:rgba(226,230,238,.15);
+  --bg:#16181d; --glass:#1d2026; --glass-2:#24272e; --glass-3:#2d3139;
+  --stroke:rgba(226,230,238,.09); --stroke-2:rgba(226,230,238,.17);
   --ink:#eceef2; --mut:#a3a8b3; --dim:#757a86;
   --acc:#8f80ff; --acc-2:#52c3ff; --acc-ink:#0b0c10; --warm:#ff9d5c;
   --ok:#5fe3a1; --warn:#ffc24d; --bad:#ff7d8c; --add:#5fe3a1; --del:#ff9aa5;
@@ -4810,7 +4810,7 @@ window.scTheme=function(){var o=['auto','dark','light'],n=o[(o.indexOf(d.getAttr
   --blur:none;
   --font:Flags,"IBM Plex Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  --sunk:rgba(0,0,0,.25); --hl:var(--hl);
+  --sunk:rgba(0,0,0,.2); --hl:var(--hl);
   color-scheme:dark;
 }
 /* light theme: same roles, light values (picked with the theme button; 'auto' follows the system) */
@@ -5143,7 +5143,7 @@ details.blk summary::-webkit-details-marker{display:none}
 details.blk summary .grow{flex:1;min-width:0;overflow-wrap:anywhere}
 details.blk pre{margin-top:10px;max-height:360px}
 details.blk h4{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin:14px 0 6px}
-.log{max-height:720px;overflow:auto;padding-inline-end:8px}
+.log{max-height:max(420px,calc(100vh - 300px));overflow:auto;padding-inline-end:8px}
 .when{font-size:12.5px;color:var(--mut);white-space:nowrap;font-variant-numeric:tabular-nums}
 .cmd{font:12.5px/1.5 var(--mono);direction:ltr;unicode-bidi:isolate}
 
@@ -5291,19 +5291,22 @@ html[dir=rtl] .sd-it b{text-align:right}
 }
 
 /* ---- add: three steps + live summary ---- */
-.addgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:16px;align-items:start}
-.asum{position:sticky;top:84px;padding:18px 20px;border-radius:var(--r)}
-.asum h3{margin:0 0 12px;font-size:14px;font-weight:600;color:var(--ink);text-transform:none;letter-spacing:0}
-.asum dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;margin:0;font-size:13px}
+.addgrid{display:block}
+.asum{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px 24px;margin:0 0 16px;padding:16px 20px;
+  border-radius:var(--r);border:1px solid var(--stroke-2);background:var(--glass-2)}
+.asum h3{grid-column:1/-1;margin:0;font-size:13px;font-weight:500;color:var(--mut);text-transform:none;letter-spacing:0}
+.asum .brw{min-width:0;padding:12px 14px;border-radius:var(--r-sm);background:var(--sunk);border:1px solid var(--stroke)}
+.asum .brw .u{font-family:var(--mono);font-size:13px;color:var(--ink);direction:ltr;text-align:left;overflow-wrap:anywhere}
+.asum .brw .p{font-size:13px;color:var(--mut);margin-top:6px;line-height:1.6}
+.asum .brw .r{font-family:var(--mono);font-size:12px;color:var(--mut);direction:ltr;text-align:left;margin-top:4px;overflow-wrap:anywhere}
+.asum dl{display:flex;flex-wrap:wrap;align-content:start;gap:8px 22px;margin:0;font-size:13px}
+.asum dl div{display:flex;gap:8px;min-width:0}
 .asum dt{color:var(--dim)}
 .asum dd{margin:0;color:var(--ink);overflow-wrap:anywhere}
-.asum .m{direction:ltr;unicode-bidi:isolate}
+.asum .m{font-family:var(--mono);direction:ltr;unicode-bidi:isolate}
 .asum .dash{color:var(--dim)}
-.asum .brw{margin-top:16px;padding:12px 14px;border-radius:var(--r-sm);background:var(--sunk);border:1px solid var(--stroke)}
-.asum .brw .u{font-family:var(--mono);font-size:12.5px;color:var(--ink);direction:ltr;text-align:left;overflow-wrap:anywhere}
-.asum .brw .p{font-size:12.5px;color:var(--mut);margin-top:6px;line-height:1.6}
-.asum .brw .r{font-family:var(--mono);font-size:12px;color:var(--mut);direction:ltr;text-align:left;margin-top:6px;overflow-wrap:anywhere}
-#sd-form .asum,body:has(#sd-form #form-card) .asum{display:none}
+#add:not([data-step]) .asum{display:none}
+@media (max-width:900px){ .asum{grid-template-columns:minmax(0,1fr)} }
 .stp{display:flex;gap:8px;margin:0 0 16px;flex-wrap:wrap}
 .stp button{display:flex;align-items:center;gap:10px;padding:8px 14px 8px 8px;border-radius:var(--r-sm);font-size:13.5px;
   color:var(--mut);background:transparent;border:1px solid var(--stroke)}
@@ -5336,7 +5339,6 @@ html[dir=rtl] .stp button{padding:8px 8px 8px 14px}
 #form-card.editing #f-kind .kc small,#form-card.editing #f-kind .ki{display:none}
 #add.direct-mode[data-step="2"] #btn-add{display:inline-flex}
 #add.direct-mode[data-step="2"] #stp-next,#add.direct-mode #stp [data-go="3"]{display:none}
-@media (max-width:1100px){ .addgrid{grid-template-columns:minmax(0,1fr)} .asum{position:static} }
 </style>
 </head>
 <body>
@@ -5475,10 +5477,11 @@ html[dir=rtl] .stp button{padding:8px 8px 8px 14px}
   <div id="form-card">
   <form id="add" autocomplete="off">
     <div class="stp" id="stp">
-      <button type="button" data-go="1"><i>1</i><span data-t="st_1">What</span></button>
-      <button type="button" data-go="2"><i>2</i><span data-t="st_2">Address and routes</span></button>
+      <button type="button" data-go="1"><i>1</i><span data-t="st_1">Site type</span></button>
+      <button type="button" data-go="2"><i>2</i><span data-t="st_2">Domain and backend</span></button>
       <button type="button" data-go="3"><i>3</i><span data-t="st_3">Certificate and options</span></button>
     </div>
+    <div class="asum" id="asum"></div>
     <div class="note" id="edit-note" hidden></div>
     <div class="note info" id="sni-note" hidden></div>
     <div class="note warn" id="rw-sum" hidden></div>
@@ -5613,7 +5616,6 @@ html[dir=rtl] .stp button{padding:8px 8px 8px 14px}
   </div>
   </div>
   </div>
-  <aside class="asum glass" id="asum"></aside>
   </div>
 </section>
 
@@ -5940,7 +5942,7 @@ en: {
   confirm_cf_clear:'Remove the Cloudflare token from this server?', done_ok:'Done',
   tab_overview_d:'The state of Caddy, your sites and their certificates at a glance. This page refreshes by itself every 20 seconds.',
   tab_sites_d:'Every domain Caddy serves on this server. Pick one to see it and edit it beside the list; Config opens the raw Caddyfile text, which Caddy checks before anything is applied.',
-  tab_add_d:'Put a domain online in four short steps. Only the domain and the main backend are required - everything else can stay as it is.',
+  tab_add_d:'Three steps: pick the site type, type its domain and backend, then check the certificate. Only the domain and the main backend are required.',
   tile_sites_s:'domains served', tile_certs_s:'valid HTTPS certificates', tile_exp_s:'Caddy renews them by itself', tile_cf_s:'blocks you can import',
   qa_add:'Add a site', qa_add_d:'Point a domain at an app, a panel, a folder or another website.',
   qa_cdn:'Hide a config behind Cloudflare', qa_cdn_d:'Send XHTTP, gRPC, WebSocket or HTTPUpgrade through the orange cloud, so only Cloudflare\'s IP is visible.',
@@ -5954,8 +5956,8 @@ en: {
   k_web:'Website or app', k_panel:'x-ui / 3x-ui panel', k_inbound:'Xray config through CDN', k_direct:'Xray config directly on 443',
   k_web_d:'A port, a folder or another site on one domain', k_panel_d:'Panel port, path and sub read from x-ui itself',
   k_inbound_d:'A hidden path to a WS / XHTTP inbound behind Cloudflare', k_direct_d:'Caddy hands the name straight to an x-ui inbound (Reality / TLS)',
-  st_1:'What', st_2:'Address and routes', st_3:'Certificate and options', st_next:'Next', st_back:'Back',
-  as_t:'Summary', as_kind:'Kind', as_domain:'Domain', as_target:'Backend', as_path:'Path', as_routes:'Routes', as_cert:'Certificate',
+  st_1:'Site type', st_2:'Domain and backend', st_3:'Certificate and options', st_next:'Next', st_back:'Back',
+  as_t:'What a browser gets', as_kind:'Kind', as_domain:'Domain', as_target:'Backend', as_path:'Path', as_routes:'Routes', as_cert:'Certificate',
   as_type:'Type', as_ib:'Inbound', as_brw:'A browser that opens this address gets {0}',
   as_brw_none:'Type a domain and a backend to see what a browser gets', as_plain:'none, plain HTTP', as_xray:'held by Xray', as_web:'normal site',
   sd_search:'Search', sd_all:'All', sd_warn:'Warnings', sd_cdn:'CDN', sd_panel:'Panels', sd_none:'No site matches',
@@ -6164,7 +6166,7 @@ fa: {
   confirm_cf_clear:'توکن کلودفلر از این سرور حذف شود؟', done_ok:'انجام شد',
   tab_overview_d:'وضعیت Caddy، سایت‌ها و گواهی‌هایشان در یک نگاه. این صفحه هر ۲۰ ثانیه خودش به‌روز می‌شود.',
   tab_sites_d:'همهٔ دامنه‌هایی که Caddy روی این سرور سرویس می‌دهد. با کلیک روی هر کدام، کنار لیست می‌بینی و ویرایشش می‌کنی؛ «کانفیگ» متن خام Caddyfile را باز می‌کند و Caddy قبل از اعمال، آن را بررسی می‌کند.',
-  tab_add_d:'یک دامنه را در چهار قدم کوتاه آنلاین کنید. فقط دامنه و مقصد اصلی لازم است؛ بقیه را می‌توانید همان‌طور که هست بگذارید.',
+  tab_add_d:'سه قدم: نوع سایت را انتخاب کن، دامنه و مقصدش را بنویس، بعد گواهی را ببین. فقط دامنه و مقصد اصلی لازم است.',
   tile_sites_s:'دامنهٔ فعال', tile_certs_s:'گواهی HTTPS معتبر', tile_exp_s:'Caddy خودش تمدیدشان می‌کند', tile_cf_s:'بلاک قابل وارد کردن',
   qa_add:'افزودن سایت', qa_add_d:'یک دامنه را به یک برنامه، پنل، پوشه یا سایت دیگر وصل کنید.',
   qa_cdn:'مخفی کردن کانفیگ پشت Cloudflare', qa_cdn_d:'کانفیگ‌های XHTTP، gRPC، WebSocket یا HTTPUpgrade را از ابر نارنجی رد کنید تا فقط IP کلودفلر دیده شود.',
@@ -6178,8 +6180,8 @@ fa: {
   k_web:'سایت یا برنامه', k_panel:'پنل x-ui / 3x-ui', k_direct:'کانفیگ Xray مستقیم روی 443', k_inbound:'کانفیگ Xray از طریق CDN',
   k_web_d:'یک پورت، پوشه یا سایت دیگر روی یک دامنه', k_panel_d:'پورت پنل، مسیر و ساب از خود x-ui خوانده می‌شود',
   k_inbound_d:'مسیر مخفی به اینباند WS / XHTTP پشت Cloudflare', k_direct_d:'Caddy اسم را مستقیم به یک اینباند x-ui می‌دهد (Reality / TLS)',
-  st_1:'چه چیزی؟', st_2:'آدرس و مسیرها', st_3:'گواهی و گزینه‌ها', st_next:'بعدی', st_back:'قبلی',
-  as_t:'خلاصه', as_kind:'نوع', as_domain:'دامنه', as_target:'مقصد', as_path:'مسیر', as_routes:'مسیرها', as_cert:'گواهی',
+  st_1:'نوع سایت', st_2:'دامنه و مقصد', st_3:'گواهی و تنظیمات', st_next:'بعدی', st_back:'قبلی',
+  as_t:'مرورگر چه می‌بیند', as_kind:'نوع', as_domain:'دامنه', as_target:'مقصد', as_path:'مسیر', as_routes:'مسیرها', as_cert:'گواهی',
   as_type:'حالت', as_ib:'اینباند', as_brw:'مرورگری که این آدرس را باز کند این را می‌بیند: {0}',
   as_brw_none:'دامنه و مقصد را بنویس تا ببینی مرورگر چه می‌بیند', as_plain:'ندارد، HTTP ساده', as_xray:'دست Xray', as_web:'سایت معمولی',
   sd_search:'جست‌وجو', sd_all:'همه', sd_warn:'هشدار', sd_cdn:'CDN', sd_panel:'پنل', sd_none:'سایتی پیدا نشد',
@@ -7602,8 +7604,8 @@ function asum(){
   if (k !== 'direct')
     brw += '<div class="p">' + (dom && tg ? t('as_brw', '<bdi dir="ltr" class="m">' + esc(tg) + '</bdi>') : esc(t('as_brw_none'))) + '</div>';
   for (const r of rts) brw += '<div class="r">' + esc(host + r.path) + ' → ' + esc(r.target) + '</div>';
-  box.innerHTML = '<h3>' + esc(t('as_t')) + '</h3><dl>'
-    + rows.map(([a, b]) => '<dt>' + esc(a) + '</dt><dd>' + b + '</dd>').join('') + '</dl><div class="brw">' + brw + '</div>';
+  box.innerHTML = '<h3>' + esc(t('as_t')) + '</h3><div class="brw">' + brw + '</div><dl>'
+    + rows.map(([a, b]) => '<div><dt>' + esc(a) + '</dt><dd>' + b + '</dd></div>').join('') + '</dl>';
 }
 $('#add').addEventListener('input', asum);
 $('#add').addEventListener('change', asum);
