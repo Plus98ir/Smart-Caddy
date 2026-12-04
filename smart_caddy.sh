@@ -5928,7 +5928,8 @@ en: {
   ov_direct:'Straight to Xray on 443', ov_found:'found on this server', ov_nf:'not installed',
   th_auto:'Auto', th_dark:'Dark', th_light:'Light', th_auto_h:'Theme follows your system - click for dark', th_dark_h:'Dark theme - click for light', th_light_h:'Light theme - click for automatic',
   rw_tag:'will not connect', rw_note:'route does not fit its inbound',
-  rw_sum:'These routes (section 2, Routes) will not connect to their x-ui inbound: {0}. Each one is marked below with what is wrong and a button that fixes it.',
+  rw_sum:'These routes (section 2, Routes) will not connect to their x-ui inbound: {0}. Click one to see what is wrong and the button that fixes it.',
+  rw_fix_reality:'Open the Reality page',
   rw_this:'This route will not connect to that inbound:',
   rw_fix_tls_plain:'Fix: https:// + tick Admin panel', rw_fix_plain_https:'Fix: remove https://',
   rw_fix_verify:'Fix: tick Admin panel', rw_fix_need_h2c:'Fix: type XHTTP / gRPC',
@@ -5940,7 +5941,7 @@ en: {
   rw_need_h2c:'The inbound is XHTTP / gRPC: choose the type "XHTTP / gRPC" for this route.',
   rw_no_h2c:'The inbound is WebSocket / HTTPUpgrade: choose the type "WebSocket / HTTPUpgrade" for this route, not XHTTP / gRPC.',
   rw_path:'The inbound\'s path is {1}, this route is {2}: they must match.',
-  rw_reality:'This inbound is Reality: it cannot sit behind Caddy (use "Xray config directly on 443").',
+  rw_reality:'This inbound is Reality: Reality brings its own disguise and cannot sit behind Caddy. Two ways out: keep Reality and put the inbound on port 443 on the Reality page (then delete this route), or set Security to none in the x-ui inbound and keep this route - Caddy then gives it TLS with this domain\'s certificate.',
   tag_custom:'custom config', tag_imported:'imported', routes_n:'{0} routes',
   cf_title:'Found in Caddyfile', import_all:'Import all', import:'Import', lines:'lines',
   cf_hint:'Sites written straight into the Caddyfile. Importing moves each block unchanged into its own file, so it is served exactly as before and becomes editable here.',
@@ -6152,7 +6153,8 @@ fa: {
   ov_direct:'مستقیم به Xray روی 443', ov_found:'روی این سرور هست', ov_nf:'نصب نیست',
   th_auto:'خودکار', th_dark:'تیره', th_light:'روشن', th_auto_h:'تم مثل سیستم شماست - برای تیره کلیک کنید', th_dark_h:'تم تیره - برای روشن کلیک کنید', th_light_h:'تم روشن - برای خودکار کلیک کنید',
   rw_tag:'وصل نمی‌شود', rw_note:'مسیر با اینباندش جور نیست',
-  rw_sum:'این مسیرها (بخش ۲، مسیرها) به اینباند x-ui خودشان وصل نمی‌شوند: {0}. پایین، زیر هر کدام نوشته شده چه چیزی جور نیست و یک دکمه برای درست کردنش هست.',
+  rw_sum:'این مسیرها (بخش ۲، مسیرها) به اینباند x-ui خودشان وصل نمی‌شوند: {0}. روی هر کدام بزنید تا ببینید چه چیزی جور نیست و دکمهٔ درست کردنش کجاست.',
+  rw_fix_reality:'برو به صفحهٔ ریالیتی',
   rw_this:'این مسیر به آن اینباند وصل نمی‌شود:',
   rw_fix_tls_plain:'درست کن: <bdi dir=ltr>https://</bdi> + تیک پنل مدیریتی', rw_fix_plain_https:'درست کن: <bdi dir=ltr>https://</bdi> را بردار',
   rw_fix_verify:'درست کن: تیک پنل مدیریتی', rw_fix_need_h2c:'درست کن: نوع XHTTP / gRPC',
@@ -6164,7 +6166,7 @@ fa: {
   rw_need_h2c:'اینباند XHTTP / gRPC است: نوع این مسیر را «XHTTP / gRPC» بگذارید.',
   rw_no_h2c:'اینباند WebSocket / HTTPUpgrade است: نوع این مسیر را «WebSocket / HTTPUpgrade» بگذارید، نه XHTTP / gRPC.',
   rw_path:'مسیر اینباند {1} است و این مسیر {2}: باید یکی باشند.',
-  rw_reality:'این اینباند Reality است و پشت Caddy کار نمی‌کند (از «کانفیگ Xray مستقیم روی 443» استفاده کنید).',
+  rw_reality:'این اینباند Reality است: Reality استتار خودش را دارد و پشت Caddy کار نمی‌کند. دو راه: Reality بماند و اینباند را در صفحهٔ ریالیتی روی پورت 443 بگذارید (بعد این مسیر را پاک کنید)، یا در x-ui، Security اینباند را none کنید و این مسیر بماند - آن‌وقت Caddy با گواهی همین دامنه به آن TLS می‌دهد.',
   tag_custom:'کانفیگ سفارشی', tag_imported:'واردشده', routes_n:'{0} مسیر',
   cf_title:'پیداشده در Caddyfile', import_all:'وارد کردن همه', import:'وارد کردن', lines:'خطوط',
   cf_hint:'سایت‌هایی که مستقیم داخل Caddyfile نوشته شده‌اند. وارد کردن، هر بلاک را بدون هیچ تغییری به فایل جداگانهٔ خودش منتقل می‌کند؛ سایت دقیقاً مثل قبل سرویس می‌دهد و از اینجا قابل ویرایش می‌شود.',
@@ -7289,7 +7291,7 @@ function routeCheck(row){
   for (const w of warn){
     h += '<div class="rw-item"><span class="tag warn">' + esc(t('rw_tag')) + '</span><span class="msg">'
        + esc(t(w, r.target.replace(/^\w+:\/\//, ''), ib.path || '-', r.path)) + '</span>'
-       + (w === 'rw_reality' ? '' : '<button type="button" class="rw-fix" data-w="' + w + '">'
+       + (w === 'rw_reality' && $('#tab-btn-reality').hidden ? '' : '<button type="button" class="rw-fix" data-w="' + w + '">'
        + t('rw_fix_' + w.slice(3), '<bdi dir="ltr">' + esc(ipath) + '</bdi>') + '</button>') + '</div>';
   }
   box.innerHTML = h;
@@ -7298,8 +7300,9 @@ function routeCheck(row){
 }
 function routeCheckAll(){ document.querySelectorAll('#routes .route').forEach(routeCheck); rwSummary(); }
 function routeFix(row, w, ib){
+  if (w === 'rw_reality'){ stopEdit(); setTab('reality'); return; }   // nothing in the route can fix it
   const tg = row.querySelector('.r-target');
-  const port = (/(\d{1,5})\/?$/.exec(rowRoute(row).target) || [])[1] || '';
+  const port =(/(\d{1,5})\/?$/.exec(rowRoute(row).target) || [])[1] || '';
   const kind = k => { row.querySelector('.r-kind input[value="' + k + '"]').checked = true; routeTexts(row); };
   if (w === 'rw_tls_plain'){ if (routeKind(row) === 'h2c') kind('web'); tg.value = 'https://127.0.0.1:' + port; $('#f-panel').checked = true; }
   else if (w === 'rw_plain_https') tg.value = tg.value.trim().replace(/^https:\/\//i, '');
