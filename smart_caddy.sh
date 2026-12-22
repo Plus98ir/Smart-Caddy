@@ -25,8 +25,8 @@ SELF_NAME="smart-caddy"
 
 # --- changes (newest first; the panel shows the last two) ---
 # v1.8.1 | 2026-12-22
-#  en: Sites list: each site and its openable paths/routes open in a new tab with one click, with an Openable / Inbound switch per route in both the drawer and the Add/Edit form.
-#  fa: فهرست سایت‌ها: هر سایت و مسیرهای قابل باز شدنش با یک کلیک در تب جدید باز می‌شوند، همراه با انتخاب «قابل باز شدن / اینباند» برای هر مسیر هم در فرم و هم در کشوی سایت.
+#  en: Sites list: each site and its paths/routes have an Openable tick (both in the drawer and in the form) - ticked items open in a new tab with one click, unticked ones stay non-clickable.
+#  fa: فهرست سایت‌ها: هر سایت و مسیرهایش تیک «قابل باز شدن» دارند (هم در کشوی سایت و هم در فرم) - اگر تیک فعال باشد با یک کلیک در تب جدید باز می‌شود و اگر نباشد قابل باز شدن نیست.
 #  en: Update card: new changes are now also shown before and after an update when a newer build of the same version is published.
 #  fa: کارت به‌روزرسانی: از این به بعد حتی وقتی بیلد جدیدی از همان نسخه منتشر شود، تغییرات تازه قبل و بعد از آپدیت نمایش داده می‌شوند.
 # v1.8.0 | 2026-12-05
@@ -1494,7 +1494,7 @@ cmd_add() {
 	need_root add
 	local domain="${1:-}" target="${2:-}"
 	local host_header="" cert_mode="auto" dns_check=1
-	local paths="" insecure=0 nobuffer=0 preset="" wizard=0 strict_path=0
+	local paths="" insecure=0 nobuffer=0 preset="" wizard=0 strict_path=0 no_open=0
 	local behind_xray=0 listen_port="" replace=0 routes=() extra_file="" site_name=""
 	local aliases="" no_encode=0 blocks_file=""
 
@@ -1543,6 +1543,7 @@ cmd_add() {
 			--extra-file)   extra_file="${2:?}";   shift 2 ;;
 			--alias)        aliases="${aliases:+$aliases,}${2:?}"; shift 2 ;;
 			--no-encode)    no_encode=1;           shift ;;
+			--no-open)      no_open=1;             shift ;;
 			--blocks-file)  blocks_file="${2:?}";  shift 2 ;;
 			--name)         site_name="${2-}";     shift 2 ;;
 			--replace)      replace=1;             shift ;;
@@ -1845,6 +1846,7 @@ cmd_add() {
 		# compression buffers the response, which stalls an Xray stream;
 		# --no-encode for checkers that read the raw HTML (e.g. Enamad)
 		[[ $no_encode -eq 1 || " ${route_specs[*]-} " == *" h2c://"* || "$target" == h2c://* ]] || echo -e "\tencode zstd gzip"
+		[[ $no_open -eq 1 ]] && echo -e "\t# openable: 0"
 		[[ -n "$tls_block" ]] && echo "$tls_block"
 
 		if [[ -n "$extra_file" && -s "$extra_file" ]]; then
@@ -3564,6 +3566,7 @@ def parse_site(text):
     to "extra" (kept as they are); "unknown" lists what saving from the form
     would drop."""
     info = {"target": "", "routes": [], "paths": [], "strict_path": False,
+            "path_open": not bool(re.search(r"^\s*# openable:\s*0\s*$", text, re.M)),
             "host_header": "", "insecure": False, "nobuffer": False,
             "behind_xray": "behind an Xray fallback" in text, "listen_port": "",
             "no_tls": False, "form_ok": True, "unknown": [], "extra": "",
@@ -4566,6 +4569,7 @@ class Handler(BaseHTTPRequestHandler):
         if data.get("self_signed"): args.append("--self-signed")
         if data.get("no_tls"):      args.append("--no-tls")
         if data.get("no_encode"):   args.append("--no-encode")
+        if data.get("path_open") is False: args.append("--no-open")
         for a in aliases:
             args += ["--alias", a]
 
@@ -4636,20 +4640,28 @@ class Handler(BaseHTTPRequestHandler):
             domain = str(data.get("domain", "")).strip().lower()
             rpath = str(data.get("path", "")).strip()
             openable = bool(data.get("openable"))
-            if not RE_DOMAIN.match(domain) or not RE_ROUTE.match(rpath):
+            if not RE_DOMAIN.match(domain) or (rpath and not RE_ROUTE.match(rpath)):
                 return self.send_json({"ok": False, "out": "invalid domain or path"}, 400)
             fpath = os.path.join(SITES_DIR, domain + ".caddy")
             if not os.path.isfile(fpath):
                 return self.send_json({"ok": False, "out": "site not found"}, 404)
             text = open(fpath, encoding="utf-8").read()
-            role = "open" if openable else "inb"
-            pat = re.compile(r"^([ \t]*# route: )" + re.escape(rpath) + r"(?: \((ws|web|h2c)(?:,(?:open|inb))?\))?[ \t]*$", re.M)
-            new_text, n = pat.subn(lambda m: f"{m.group(1)}{rpath} ({m.group(2) or 'web'},{role})", text, count=1)
-            if not n:
-                hpat = re.compile(r"^([ \t]*)(handle[ \t]+" + re.escape(rpath) + r"[ \t]*\{)", re.M)
-                new_text, n = hpat.subn(lambda m: f"{m.group(1)}# route: {rpath} (web,{role})\n{m.group(1)}{m.group(2)}", text, count=1)
-            if not n:
-                return self.send_json({"ok": False, "out": "route not found"}, 404)
+            if not rpath:
+                # site-level openable flag (domain + Path prefix)
+                new_text = re.sub(r"^[ \t]*# openable:[ \t]*0[ \t]*\r?\n", "", text, flags=re.M)
+                if not openable:
+                    new_text, n = re.subn(r"^([^{#\n][^{\n]*\{\r?\n)", r"\1\t# openable: 0\n", new_text, count=1, flags=re.M)
+                    if not n:
+                        return self.send_json({"ok": False, "out": "site block not found"}, 404)
+            else:
+                role = "open" if openable else "inb"
+                pat = re.compile(r"^([ \t]*# route: )" + re.escape(rpath) + r"(?: \((ws|web|h2c)(?:,(?:open|inb))?\))?[ \t]*$", re.M)
+                new_text, n = pat.subn(lambda m: f"{m.group(1)}{rpath} ({m.group(2) or 'web'},{role})", text, count=1)
+                if not n:
+                    hpat = re.compile(r"^([ \t]*)(handle[ \t]+" + re.escape(rpath) + r"[ \t]*\{)", re.M)
+                    new_text, n = hpat.subn(lambda m: f"{m.group(1)}# route: {rpath} (web,{role})\n{m.group(1)}{m.group(2)}", text, count=1)
+                if not n:
+                    return self.send_json({"ok": False, "out": "route not found"}, 404)
             tmp = fpath + ".role.tmp"
             with open(tmp, "w", encoding="utf-8") as fh:
                 fh.write(new_text)
@@ -5481,10 +5493,13 @@ html[dir=rtl] .c-dom b{text-align:right}
 .sd-rt-a:hover,.sd-rt-a:hover code{color:var(--accent);border-bottom-color:var(--accent)}
 .sd-flow .rt{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;justify-content:space-between}
 .sd-flow .rt-main{display:inline-flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0}
-.rt-seg{display:inline-flex;align-items:center;border:1px solid var(--stroke);border-radius:8px;overflow:hidden;background:var(--sunk);flex:none}
-.rt-seg button{padding:3px 9px;border:0;border-radius:0;background:transparent;color:var(--mut);font-size:11.5px;line-height:1.4;cursor:pointer}
-.rt-seg button:hover{color:var(--ink)}
-.rt-seg button.on{background:var(--glass-3);color:var(--ink);font-weight:500}
+.rt-chk{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid var(--stroke);border-radius:8px;
+  background:var(--sunk);color:var(--mut);font-size:12px;line-height:1.4;cursor:pointer;user-select:none;flex:none;margin:0;
+  transition:border-color .15s,background .15s,color .15s}
+.rt-chk:hover{color:var(--ink);border-color:var(--stroke-2)}
+.rt-chk:has(input:checked){color:var(--ink);background:var(--glass-2);border-color:var(--stroke-2)}
+.rt-chk input{width:13px;height:13px;margin:0;accent-color:var(--accent);cursor:pointer;flex:none}
+.path-open-row{margin-top:8px}
 .c-cert{color:var(--mut);font-size:12.5px}
 .c-cert.warn{color:var(--warn)}
 .c-cert.bad{color:var(--bad)}
@@ -5779,6 +5794,7 @@ html[dir=rtl] .stp button{padding:8px 8px 8px 14px}
         <div class="full-only">
           <label for="f-path"><span data-t="f_path">Path prefix</span> <span class="opt" data-t="optional">(optional)</span></label>
           <input type="text" id="f-path" placeholder="/secret-path">
+          <label class="rt-chk path-open-row"><input type="checkbox" id="f-path-open" checked><span data-t="rr_open">Openable</span></label>
           <div class="hint" data-t="f_path_h"></div>
         </div>
       </div>
@@ -6805,12 +6821,19 @@ function render(d){
     const pth = s.paths.length ? s.paths[0] : '';
     const scheme = (s.cert === 'none') ? 'http://' : 'https://';
     const url = scheme + s.domain + pth + (pth && !pth.endsWith('/') ? '/' : '');
+    const siteOpen = s.path_open !== false;
     let notes = certTag(s);
     for (const p of s.paths){
       const ph = routeHref(scheme, s.domain, p);
-      notes += '<a class="tag sd-rt-a" href="' + esc(ph) + '" target="_blank" rel="noopener" title="' + esc(ph) + '">'
-             + esc(t('tag_path')) + ' <span class="ltr">' + esc(p) + '</span>' + EXT_IC + '</a>';
+      if (siteOpen){
+        notes += '<a class="tag sd-rt-a" href="' + esc(ph) + '" target="_blank" rel="noopener" title="' + esc(ph) + '">'
+               + esc(t('tag_path')) + ' <span class="ltr">' + esc(p) + '</span>' + EXT_IC + '</a>';
+      } else {
+        notes += '<span class="tag">' + esc(t('tag_path')) + ' <span class="ltr">' + esc(p) + '</span></span>';
+      }
     }
+    notes += '<label class="rt-chk" data-rdom="' + esc(s.domain) + '" data-rpath=""><input type="checkbox"'
+           + (siteOpen ? ' checked' : '') + '><span>' + esc(t('rr_open')) + '</span></label>';
     if (s.behind_xray)   notes += '<span class="tag">' + esc(t('tag_behind_xray'))
                                 + (s.listen_port ? ' :' + esc(s.listen_port) : '') + '</span>';
     if (s.sni)           notes += '<span class="tag cdn" title="' + esc(t(s.sni_fallback ? 'sni_fb_h' : 'sni_nofb_h', s.sni, s.sni_fallback)) + '">'
@@ -6839,11 +6862,10 @@ function render(d){
       const pathHtml = op
         ? '<a class="sd-rt-a" href="' + esc(rh) + '" target="_blank" rel="noopener" title="' + esc(rh) + '"><code>' + esc(r.path) + '</code>' + EXT_IC + '</a>'
         : '<code>' + esc(r.path) + '</code>';
-      const seg = '<span class="rt-seg" data-rdom="' + esc(s.domain) + '" data-rpath="' + esc(r.path) + '">'
-                + '<button type="button" data-ropen="1"' + (op ? ' class="on"' : '') + '>' + esc(t('rr_open')) + '</button>'
-                + '<button type="button" data-ropen="0"' + (!op ? ' class="on"' : '') + '>' + esc(t('rr_inb')) + '</button></span>';
+      const chk = '<label class="rt-chk" data-rdom="' + esc(s.domain) + '" data-rpath="' + esc(r.path) + '">'
+                + '<input type="checkbox"' + (op ? ' checked' : '') + '><span>' + esc(t('rr_open')) + '</span></label>';
       backend += '<div class="rt"><span class="rt-main ltr">' + pathHtml + ' → <code>' + esc(r.target) + '</code>'
-              +  (/^h2c:\/\//.test(r.target) ? ' <span class="tag cdn">XHTTP / gRPC</span>' : '') + '</span>' + seg + '</div>';
+              +  (/^h2c:\/\//.test(r.target) ? ' <span class="tag cdn">XHTTP / gRPC</span>' : '') + '</span>' + chk + '</div>';
       // the x-ui inbound on that port and what does not fit between the two
       if (r.inbound){
         const ib = r.inbound;
@@ -6874,8 +6896,12 @@ function render(d){
     const rlinks = [];
     for (const p of s.paths){
       const ph = routeHref(scheme, s.domain, p);
-      rlinks.push('<a class="sd-rt ltr" href="' + esc(ph) + '" target="_blank" rel="noopener" title="' + esc(ph) + '"><span>'
-        + esc(p) + '</span>' + EXT_IC + '</a>');
+      if (siteOpen){
+        rlinks.push('<a class="sd-rt ltr" href="' + esc(ph) + '" target="_blank" rel="noopener" title="' + esc(ph) + '"><span>'
+          + esc(p) + '</span>' + EXT_IC + '</a>');
+      } else {
+        rlinks.push('<span class="sd-rt inb ltr" title="' + esc(p) + '"><span>' + esc(p) + '</span></span>');
+      }
     }
     for (const r of s.routes){
       const rh = routeHref(scheme, s.domain, r.path);
@@ -6909,7 +6935,7 @@ function render(d){
       if (st === 'ok') st = 'warn';
       notes += '<span class="tag bad">' + esc(t('cf_tag_bad')) + '</span>';
     }
-    ROWS.push({s, i, st, url, notes, backend, meta: meta.join(' · '), be, cert, tg,
+    ROWS.push({s, i, st, url, siteOpen, notes, backend, meta: meta.join(' · '), be, cert, tg,
       ccls: days < 7 ? 'bad' : days < 21 ? 'warn' : '',
       warn: st !== 'ok',
       cdn: !!s.sni || s.routes.some(r => r.kind === 'ws' || r.kind === 'h2c' || /^h2c:\/\//.test(r.target)),
@@ -6962,7 +6988,8 @@ function sdRender(dh){
   $('#sd-items').innerHTML = ROWS.map(r =>
     '<div class="sd-it" role="button" tabindex="0" data-sel="' + r.i + '"><span class="sdot ' + r.st + '"></span>'
     + '<span class="c-dom"><span class="dom-row"><b>' + esc(r.s.domain) + '</b>'
-    + '<a class="sd-open" href="' + esc(r.url) + '" target="_blank" rel="noopener" title="' + esc(r.url) + '" aria-label="' + esc(r.url) + '">' + extIc + '</a></span>'
+    + (r.siteOpen ? '<a class="sd-open" href="' + esc(r.url) + '" target="_blank" rel="noopener" title="' + esc(r.url) + '" aria-label="' + esc(r.url) + '">' + extIc + '</a>' : '')
+    + '</span>'
     + (r.s.name ? '<small>' + esc(r.s.name) + '</small>' : '') + '</span>'
     + '<span class="c-be">' + r.be + '</span><span class="c-cert ' + r.ccls + '">' + r.cert + '</span>'
     + '<span class="c-tags">' + r.tg + '</span>' + chev + '</div>').join('')
@@ -6996,7 +7023,9 @@ function sdPaint(){
   if (!r){ $('#sd-dbar').innerHTML = ''; $('#sd-head').innerHTML = ''; return; }
   $('#sd-dbar').innerHTML = '<span class="sdot ' + r.st + '"></span><div id="sd-dtitle">'
     + (r.s.name ? '<div class="sname">' + esc(r.s.name) + '</div>' : '')
-    + '<div class="dom"><a class="ltr" href="' + esc(r.url) + '" target="_blank" rel="noopener">' + esc(r.s.domain) + '</a></div></div>'
+    + '<div class="dom">' + (r.siteOpen
+      ? '<a class="ltr" href="' + esc(r.url) + '" target="_blank" rel="noopener">' + esc(r.s.domain) + '</a>'
+      : '<span class="ltr">' + esc(r.s.domain) + '</span>') + '</div></div>'
     + '<span class="grow"></span><div class="acts">' + r.acts
     + '<button type="button" class="link" id="sd-close">' + esc(t('close')) + '</button></div>';
   $('#sd-head').innerHTML = '<div class="sd-h glass"><div class="sd-tags">' + r.notes + '</div><div class="sd-flow">' + r.backend + '</div></div>';
@@ -7006,9 +7035,9 @@ function sdPaint(){
     h.querySelectorAll('[data-raw]').forEach(b => b.onclick = () => openRaw(b.dataset.raw));
     h.querySelectorAll('[data-cert]').forEach(b => b.onclick = () => toCaddy(b.dataset.cert));
     h.querySelectorAll('[data-renew]').forEach(b => b.onclick = () => renewCert(b.dataset.renew));
-    h.querySelectorAll('.rt-seg button').forEach(b => b.onclick = () => {
-      const seg = b.closest('.rt-seg');
-      setRouteRole(seg.dataset.rdom, seg.dataset.rpath, b.dataset.ropen === '1');
+    h.querySelectorAll('.rt-chk input').forEach(inp => inp.onchange = () => {
+      const lbl = inp.closest('.rt-chk');
+      setRouteRole(lbl.dataset.rdom, lbl.dataset.rpath, inp.checked);
     });
   }
   $('#sd-close').onclick = sdClose;
@@ -7017,20 +7046,29 @@ async function setRouteRole(domain, rpath, openable){
   if (busy) return;
   const r = await api('api/route-role', {domain, path: rpath, openable});
   if (!r.ok){ toast(r.out || t('toast_failed'), true); return; }
-  // sync the matching row inside the open edit form if present
+  // sync the open edit form if present
   if (EDITING && EDITING.domain === domain){
-    for (const row of document.querySelectorAll('#routes .route')){
-      if (normPath(row.querySelector('.r-path').value) === normPath(rpath)){
-        const inp = row.querySelector('.r-role input[value="' + (openable ? 'open' : 'inb') + '"]');
-        if (inp) inp.checked = true;
-        row.dataset.roleManual = '1';
+    if (!rpath){
+      $('#f-path-open').checked = openable;
+    } else {
+      for (const row of document.querySelectorAll('#routes .route')){
+        if (normPath(row.querySelector('.r-path').value) === normPath(rpath)){
+          const inp = row.querySelector('.r-role input');
+          if (inp) inp.checked = openable;
+          row.dataset.roleManual = '1';
+        }
       }
     }
   }
   if (STATE && STATE.sites){
     const site = STATE.sites.find(x => x.domain === domain);
-    const rt = site && site.routes.find(x => x.path === rpath);
-    if (rt) rt.openable = openable;
+    if (site){
+      if (!rpath) site.path_open = openable;
+      else {
+        const rt = site.routes.find(x => x.path === rpath);
+        if (rt) rt.openable = openable;
+      }
+    }
     renderState(STATE);
   }
 }
@@ -7464,11 +7502,12 @@ async function renewCert(domain){
 const ROUTE_KINDS = ['web', 'ws', 'h2c'];
 let ROUTE_N = 0;
 function routeKind(row){ return (row.querySelector('.r-kind input:checked') || {}).value || 'web'; }
-function routeRole(row){ return ((row.querySelector('.r-role input:checked') || {}).value || 'open') === 'open'; }
+function routeRole(row){ return !!(row.querySelector('.r-role input') || {}).checked; }
 function routeTexts(row){
   const k = routeKind(row);
   row.querySelectorAll('.r-kind span').forEach((e, i) => e.textContent = t('rk_' + ROUTE_KINDS[i]));
-  row.querySelectorAll('.r-role span').forEach((e, i) => e.textContent = t(i === 0 ? 'rr_open' : 'rr_inb'));
+  const rs = row.querySelector('.r-role span');
+  if (rs) rs.textContent = t('rr_open');
   row.querySelector('.r-path').placeholder = {web: '/sub/', ws: '/gaming', h2c: '/k8Jq2xVt'}[k];
   row.querySelector('.r-target').placeholder = {web: '2096', ws: '3305', h2c: '3103'}[k];
   row.querySelector('.r-help').innerHTML = t('rh_' + k);
@@ -7499,21 +7538,17 @@ function addRouteRow(path, target, kind, openable){
                 + '<button type="button" class="link" aria-label="remove">✕</button>'
                 + '<div class="r-opts"><div class="r-kind pills sm">'
                 + ROUTE_KINDS.map(k => '<label><input type="radio" name="rk' + n + '" value="' + k + '"><span></span></label>').join('')
-                + '</div><div class="r-role pills sm">'
-                + '<label><input type="radio" name="rr' + n + '" value="open"><span></span></label>'
-                + '<label><input type="radio" name="rr' + n + '" value="inb"><span></span></label>'
-                + '</div></div><div class="hint r-help"></div><div class="r-warn" hidden></div>';
+                + '</div><label class="rt-chk r-role"><input type="checkbox"><span></span></label>'
+                + '</div><div class="hint r-help"></div><div class="r-warn" hidden></div>';
   row.querySelector('.r-path').value = path || '';
   row.querySelector('.r-target').value = target;
   row.querySelector('.r-kind input[value="' + kind + '"]').checked = true;
-  row.querySelector('.r-role input[value="' + (op ? 'open' : 'inb') + '"]').checked = true;
+  row.querySelector('.r-role input').checked = op;
   row.querySelectorAll('.r-kind input').forEach(i => i.onchange = () => {
-    if (!row.dataset.roleManual){
-      row.querySelector('.r-role input[value="' + (routeKind(row) === 'web' ? 'open' : 'inb') + '"]').checked = true;
-    }
+    if (!row.dataset.roleManual) row.querySelector('.r-role input').checked = (routeKind(row) === 'web');
     routeTexts(row); routeCheck(row);
   });
-  row.querySelectorAll('.r-role input').forEach(i => i.onchange = () => { row.dataset.roleManual = '1'; });
+  row.querySelector('.r-role input').onchange = () => { row.dataset.roleManual = '1'; };
   row.querySelector('.r-path').onblur = e => { e.target.value = normPath(e.target.value); routeCheck(row); };
   row.querySelectorAll('.r-path, .r-target').forEach(i => i.oninput = () => routeCheck(row));
   routeTexts(row);
@@ -7564,7 +7599,7 @@ function routeCheck(row){
   const box = row.querySelector('.r-warn');
   const r = rowRoute(row);
   const ib = routeInbound(r.target);
-  if (ib && !row.dataset.roleManual) row.querySelector('.r-role input[value="inb"]').checked = true;
+  if (ib && !row.dataset.roleManual) row.querySelector('.r-role input').checked = false;
   const warn = ib ? routeProblems(r.target, r.path, $('#f-panel').checked, ib) : [];
   row.classList.toggle('bad', warn.length > 0);
   box.hidden = !ib;
@@ -7882,6 +7917,7 @@ function startEdit(s){
   $('#f-name').value    = s.name || '';
   $('#f-target').value  = s.target;
   $('#f-path').value    = s.paths.length ? s.paths[0] : '';
+  $('#f-path-open').checked = s.path_open !== false;
   $('#f-host').value    = s.host_header || '';
   $('#f-panel').checked = !!(s.insecure || s.nobuffer);
   $('#f-notls').checked = !!s.no_tls;
@@ -7946,6 +7982,7 @@ function stopEdit(){
   $('#f-extra').value = '';
   $('#f-aliases').value = '';
   $('#f-noenc').checked = false;
+  $('#f-path-open').checked = true;
   $('#f-blocks').value = '';
   $('#sec-extra').open = false;
   syncExtra();
@@ -8069,6 +8106,7 @@ $('#add').onsubmit = async e => {
     target: $('#f-target').value.trim(),
     routes: readRoutes(),
     paths: $('#f-path').value.trim() ? [$('#f-path').value.trim()] : [],
+    path_open: $('#f-path-open').checked,
     host_header: $('#f-host').value.trim(),
     panel: $('#f-panel').checked,
     no_tls: $('#f-notls').checked,
