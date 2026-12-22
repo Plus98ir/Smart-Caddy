@@ -37,8 +37,8 @@ SELF_NAME="smart-caddy"
 #  fa: سایت‌هایی که دستی نوشته شده‌اند با ذخیره از فرم چیزی از دست نمی‌دهند: اسم‌های دیگر (www و...)، بدون فشرده‌سازی، و بلوک‌های دیگر فایل (مثلاً بلوک http:// خود سایت برای یک فایل بررسی).
 #  en: A route to a Reality inbound explains why it cannot work, and when that inbound already reaches clients on 443 it offers to delete the unused route.
 #  fa: مسیری که به یک اینباند Reality می‌رود توضیح می‌دهد چرا کار نمی‌کند، و اگر آن اینباند همین الان روی 443 به کلاینت‌ها می‌رسد، پاک کردن مسیر بی‌استفاده را پیشنهاد می‌دهد.
-#  en: Sites list: each site and each of its paths/routes can be opened directly in a new tab with one click, both in the Sites table and inside the edit drawer.
-#  fa: فهرست سایت‌ها: هر سایت و هر کدام از مسیرهایش (path/route) به‌صورت جداگانه با یک کلیک در تب جدید باز می‌شوند، هم در جدول سایت‌ها و هم داخل کشوی ویرایش.
+#  en: Sites list: each site and its openable paths/routes open in a new tab with one click, with an Openable / Inbound switch per route in both the drawer and the Add/Edit form.
+#  fa: فهرست سایت‌ها: هر سایت و مسیرهای قابل باز شدنش با یک کلیک در تب جدید باز می‌شوند، همراه با انتخاب «قابل باز شدن / اینباند» برای هر مسیر هم در فرم و هم در کشوی سایت.
 # v1.7.3 | 2026-12-04
 #  en: Sites list: a route that goes to an x-ui inbound shows which inbound it is, and warns when the two cannot connect - for example a TLS inbound behind a plain backend, https:// to an inbound without TLS, a path that does not match, or Reality behind Caddy - with how to fix it.
 #  fa: فهرست سایت‌ها: مسیری که به یک اینباند x-ui می‌رود نشان می‌دهد کدام اینباند است و اگر این دو به هم وصل نشوند هشدار می‌دهد - مثلاً اینباند TLS پشت بک‌اند ساده، https:// به اینباند بدون TLS، مسیری که با اینباند یکی نیست، یا Reality پشت Caddy - همراه با راه درست کردنش.
@@ -1606,12 +1606,12 @@ cmd_add() {
 		listen_port=$(grep -oP '^http://[^:]+:\K[0-9]+' "$(site_file "$domain")" | head -1 || true)
 	fi
 
-	# --route [ws:|web:|h2c:]PATH=TARGET: send one path to a different backend.
-	# The optional type is only remembered (in the route comment) for the panel.
+	# --route [ws|web|h2c[,open|,inb]:]PATH=TARGET: send one path to a different backend.
+	# The optional type/role is only remembered (in the route comment) for the panel.
 	local r rpath rtarget rinfo rkind route_specs=() route_kinds=()
 	for r in ${routes[@]+"${routes[@]}"}; do
 		rkind=""
-		if [[ "$r" =~ ^(ws|web|h2c): ]]; then rkind="${BASH_REMATCH[1]}"; r="${r#*:}"; fi
+		if [[ "$r" =~ ^((ws|web|h2c)(,(open|inb))?): ]]; then rkind="${BASH_REMATCH[1]}"; r="${r#*:}"; fi
 		rpath="${r%%=*}"; rtarget="${r#*=}"
 		[[ "$r" == *=* && "$rpath" =~ ^/[A-Za-z0-9._~/*-]*$ ]] \
 			|| die "invalid --route '$r'  (expected /path=backend, e.g. /dns-query/*=8000)"
@@ -3613,9 +3613,12 @@ def parse_site(text):
     stack = []          # open blocks, as (directive, argument)
     handle = None       # path of the handle block we are in ("" = catch-all)
     blocks = http_blocks = 0
-    kinds = {}          # route path -> type the panel chose ("# route: /p (ws)")
-    for m in re.finditer(r"^\s*# route: (\S+) \((ws|web|h2c)\)\s*$", text, re.M):
+    kinds = {}          # route path -> type the panel chose ("# route: /p (ws,inb)")
+    roles = {}          # route path -> explicit "open" or "inb"
+    for m in re.finditer(r"^\s*# route: (\S+) \((ws|web|h2c)(?:,(open|inb))?\)\s*$", text, re.M):
         kinds[m.group(1)] = m.group(2)
+        if m.group(3):
+            roles[m.group(1)] = m.group(3)
     extra = []          # site-level lines the form does not know
     cap = None          # stack depth while such a block is being copied
     in_extra = False    # between the "# extra lines" markers the panel wrote
@@ -3633,9 +3636,11 @@ def parse_site(text):
         return None
 
     def route(path, target):
+        rl = roles.get(path)
         info["routes"].append({"path": path, "target": target,
                                "kind": "h2c" if target.startswith("h2c://")
-                               else kinds.get(path, "web")})
+                               else kinds.get(path, "web"),
+                               "openable": True if rl == "open" else (False if rl == "inb" else None)})
 
     for raw in text.splitlines():
         line = raw.strip()
@@ -4517,8 +4522,10 @@ class Handler(BaseHTTPRequestHandler):
                     or RE_DIR.match(rt) or RE_REDIR.match(rt) or RE_RESPOND.match(rt) or RE_DOMAIN.match(rt)):
                 return self.send_json({"ok": False, "out": f"invalid route backend: {rt}"}, 400)
             kind = str((r or {}).get("kind", ""))
-            kind = kind + ":" if kind in ("ws", "web", "h2c") else ""
-            args += ["--route", f"{kind}{rp}={rt}"]
+            kind = kind if kind in ("ws", "web", "h2c") else "web"
+            op = (r or {}).get("openable")
+            spec = f"{kind},{'open' if op else 'inb'}:" if isinstance(op, bool) else f"{kind}:"
+            args += ["--route", f"{spec}{rp}={rt}"]
 
         for p in (data.get("paths") or []):
             p = str(p).strip()
@@ -4613,6 +4620,30 @@ class Handler(BaseHTTPRequestHandler):
             # Replaced in place: the old file is the rollback, so a rejected
             # edit leaves the site exactly as it was and it never goes down.
             return self.do_add(data, replace=True)
+
+        if path == "/api/route-role":
+            domain = str(data.get("domain", "")).strip().lower()
+            rpath = str(data.get("path", "")).strip()
+            openable = bool(data.get("openable"))
+            if not RE_DOMAIN.match(domain) or not RE_ROUTE.match(rpath):
+                return self.send_json({"ok": False, "out": "invalid domain or path"}, 400)
+            fpath = os.path.join(SITES_DIR, domain + ".caddy")
+            if not os.path.isfile(fpath):
+                return self.send_json({"ok": False, "out": "site not found"}, 404)
+            text = open(fpath, encoding="utf-8").read()
+            role = "open" if openable else "inb"
+            pat = re.compile(r"^([ \t]*# route: )" + re.escape(rpath) + r"(?: \((ws|web|h2c)(?:,(?:open|inb))?\))?[ \t]*$", re.M)
+            new_text, n = pat.subn(lambda m: f"{m.group(1)}{rpath} ({m.group(2) or 'web'},{role})", text, count=1)
+            if not n:
+                hpat = re.compile(r"^([ \t]*)(handle[ \t]+" + re.escape(rpath) + r"[ \t]*\{)", re.M)
+                new_text, n = hpat.subn(lambda m: f"{m.group(1)}# route: {rpath} (web,{role})\n{m.group(1)}{m.group(2)}", text, count=1)
+            if not n:
+                return self.send_json({"ok": False, "out": "route not found"}, 404)
+            tmp = fpath + ".role.tmp"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                fh.write(new_text)
+            os.replace(tmp, fpath)
+            return self.send_json({"ok": True})
 
         if path == "/api/del":
             domain = str(data.get("domain", "")).strip().lower()
@@ -5191,7 +5222,9 @@ select:disabled{opacity:.45;cursor:default}
 .route{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;
   gap:10px 8px;align-items:center;margin-bottom:12px;padding:12px;border-radius:var(--r-sm);
   border:1px solid var(--stroke);background:var(--sunk)}
-.route .r-kind{grid-column:1/-1}
+.route .r-opts{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.route .r-kind{margin:0}
+.route .r-role{margin:0}
 .route .r-help{grid-column:1/-1;margin:0}
 .route .r-warn{grid-column:1/-1;font-size:12.5px;line-height:1.7}
 .route .r-warn .sline{margin-top:0}
@@ -5431,8 +5464,16 @@ html[dir=rtl] .c-dom b{text-align:right}
 .sd-rt:hover svg{color:var(--accent)}
 .sd-rt.warn{border-color:var(--warn);color:var(--warn)}
 .sd-rt.warn svg{color:var(--warn)}
+.sd-rt.inb{color:var(--mut);background:transparent;border-style:dashed;cursor:default}
+.sd-rt.inb:hover{background:transparent;border-color:var(--stroke);color:var(--mut)}
 .sd-rt-a{display:inline-flex;align-items:center;gap:4px;color:var(--ink);text-decoration:none;border-bottom:1px dashed var(--stroke-2)}
 .sd-rt-a:hover,.sd-rt-a:hover code{color:var(--accent);border-bottom-color:var(--accent)}
+.sd-flow .rt{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;justify-content:space-between}
+.sd-flow .rt-main{display:inline-flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0}
+.rt-seg{display:inline-flex;align-items:center;border:1px solid var(--stroke);border-radius:8px;overflow:hidden;background:var(--sunk);flex:none}
+.rt-seg button{padding:3px 9px;border:0;border-radius:0;background:transparent;color:var(--mut);font-size:11.5px;line-height:1.4;cursor:pointer}
+.rt-seg button:hover{color:var(--ink)}
+.rt-seg button.on{background:var(--glass-3);color:var(--ink);font-weight:500}
 .c-cert{color:var(--mut);font-size:12.5px}
 .c-cert.warn{color:var(--warn)}
 .c-cert.bad{color:var(--bad)}
@@ -6175,6 +6216,7 @@ en: {
   howto_panel:'<ol><li><b>Easiest</b>: put in the domain and press <b>Fill in from x-ui on this server</b> above - port, base path and subscription are filled in for you. The steps below are what it does.</li><li><b>In x-ui first</b> (Panel Settings): Listen IP <code>127.0.0.1</code>, and leave the panel\'s certificate and key fields <b>empty</b> - Caddy does HTTPS. The same on the Subscription tab.</li><li><b>Domain</b>: the panel\'s address, e.g. <code>panel.example.com</code>.</li><li><b>Panel port</b>: just the number, e.g. <code>2053</code> - never a path. If x-ui still has its own certificate, write <code>https://127.0.0.1:2053</code>.</li><li><b>Panel base path</b> (next to the port): the panel\'s <i>Web Base Path</i>, e.g. <code>/5wSobQvUFuNy4zBUcc</code>.</li><li><b>Subscription</b>: add a route of type <b>Web / Sub</b>: path = x-ui\'s <i>Sub Path</i> (e.g. <code>/sub/</code>), backend = the sub port (e.g. <code>2096</code>). In x-ui set <i>Sub URI</i> to <code>https://panel.example.com/sub/</code>.</li><li><b>Admin panel</b> (section 4) is ticked for you. Save, then open <code>https://panel.example.com/&lt;base path&gt;/</code>.</li></ol>',
   howto_inbound:'<ol><li><b>In x-ui</b>: an inbound with transport <b>WebSocket</b>, <b>HTTPUpgrade</b>, <b>XHTTP</b> or <b>gRPC</b>; Listen IP <code>127.0.0.1</code>; Security <code>none</code> (Caddy does TLS); a long random path, e.g. <code>/k8Jq2xVt</code> (gRPC: a service name).</li><li><b>Domain</b>: the name clients connect to. In Cloudflare its cloud is orange (grey until the certificate is issued).</li><li><b>Main backend</b>: what an ordinary visitor sees, e.g. <code>redirect:https://github.com</code> or a website port.</li><li><b>Route</b>: path = the inbound\'s path, tick the inbound\'s transport, backend = the inbound\'s port. The <code>*</code> is added for you.</li><li>In the x-ui share link: address = the domain (or a clean Cloudflare IP), port <code>443</code>, TLS on, SNI and Host = the domain.</li></ol>',
   rk_web:'Web / Sub', rk_ws:'WebSocket / HTTPUpgrade', rk_h2c:'XHTTP / gRPC',
+  rr_open:'Openable', rr_inb:'Inbound',
   rh_web:'A website, an API or the x-ui subscription: path e.g. <code>/sub/</code>, backend = its port, e.g. <code>2096</code>.',
   rh_ws:'Path = the inbound\'s path in x-ui (e.g. <code>/gaming</code>), backend = the inbound\'s port.',
   rh_h2c:'XHTTP: the inbound\'s path. gRPC: <code>/</code> + the service name. Backend = the inbound\'s port; Caddy streams it unbuffered.',
@@ -6405,6 +6447,7 @@ fa: {
   howto_panel:'<ol><li><b>ساده‌ترین راه</b>: دامنه را بنویسید و دکمهٔ <b>پر کردن خودکار از x-ui همین سرور</b> را بالا بزنید؛ پورت، مسیر پایه و ساب خودکار پر می‌شوند. قدم‌های زیر همان کاری است که این دکمه انجام می‌دهد.</li><li><b>اول در x-ui</b> (تنظیمات پنل): Listen IP را <code>127.0.0.1</code> بگذارید و فیلدهای مسیر گواهی و کلید پنل را <b>خالی</b> کنید؛ HTTPS را Caddy می‌دهد. در تب Subscription هم همین کار را بکنید.</li><li><b>دامنه</b>: آدرس پنل، مثلاً <code>panel.example.com</code>.</li><li><b>پورت پنل</b>: فقط عدد، مثلاً <code>2053</code>؛ هیچ‌وقت مسیر ننویسید. اگر x-ui هنوز گواهی خودش را دارد بنویسید <code>https://127.0.0.1:2053</code>.</li><li><b>مسیر پایهٔ پنل</b> (کنار پورت): همان <i>Web Base Path</i> پنل، مثلاً <code>/5wSobQvUFuNy4zBUcc</code>.</li><li><b>ساب</b>: یک مسیر با نوع <b>وب / ساب</b> اضافه کنید: مسیر = <i>Sub Path</i> در x-ui (مثلاً <code>/sub/</code>)، مقصد = پورت ساب (مثلاً <code>2096</code>). در x-ui مقدار <i>Sub URI</i> را <code>https://panel.example.com/sub/</code> بگذارید.</li><li>تیک <b>پنل مدیریتی</b> (بخش ۴) خودکار زده شده است. ذخیره کنید و <code>https://panel.example.com/&lt;مسیر پایه&gt;/</code> را باز کنید.</li></ol>',
   howto_inbound:'<ol><li><b>در x-ui</b>: یک اینباند با transport <b>WebSocket</b>، <b>HTTPUpgrade</b>، <b>XHTTP</b> یا <b>gRPC</b> بسازید؛ Listen IP <code>127.0.0.1</code>؛ Security <code>none</code> (TLS را Caddy انجام می‌دهد)؛ یک path طولانی و تصادفی مثل <code>/k8Jq2xVt</code> (در gRPC: یک service name).</li><li><b>دامنه</b>: اسمی که کلاینت به آن وصل می‌شود. در Cloudflare ابرش نارنجی باشد (تا صدور گواهی خاکستری).</li><li><b>مقصد اصلی</b>: چیزی که بازدیدکنندهٔ معمولی می‌بیند، مثلاً <code>redirect:https://github.com</code> یا پورت یک سایت.</li><li><b>مسیر</b>: مسیر = path اینباند، تیک نوع transport اینباند را بزنید، مقصد = پورت اینباند. علامت <code>*</code> خودکار اضافه می‌شود.</li><li>در لینک اشتراک x-ui: address = دامنه (یا یک IP تمیز Cloudflare)، پورت <code>443</code>، TLS روشن، SNI و Host = دامنه.</li></ol>',
   rk_web:'وب / ساب', rk_ws:'WebSocket / HTTPUpgrade', rk_h2c:'XHTTP / gRPC',
+  rr_open:'قابل باز شدن', rr_inb:'اینباند',
   rh_web:'سایت، API یا ساب x-ui: مسیر مثلاً <code>/sub/</code>، مقصد = پورت آن، مثلاً <code>2096</code>.',
   rh_ws:'مسیر = path اینباند در x-ui (مثلاً <code>/gaming</code>)، مقصد = پورت اینباند.',
   rh_h2c:'XHTTP: همان path اینباند. gRPC: <code>/</code> + service name. مقصد = پورت اینباند؛ Caddy بدون بافر استریم می‌کند.',
@@ -6742,6 +6785,9 @@ function render(d){
     if (/^redirect:/i.test(tgt || '')) return 'redir';
     return tgt || '';
   };
+  const routeOpenable = r => typeof r.openable === 'boolean'
+    ? r.openable
+    : !(r.kind === 'ws' || r.kind === 'h2c' || /^h2c:\/\//.test(r.target || '') || r.inbound);
 
   ROWS = [];
   d.sites.forEach((s, i) => {
@@ -6778,9 +6824,15 @@ function render(d){
     }
     for (const r of s.routes){
       const rh = routeHref(scheme, s.domain, r.path);
-      backend += '<div class="rt ltr"><a class="sd-rt-a" href="' + esc(rh) + '" target="_blank" rel="noopener" title="' + esc(rh) + '"><code>'
-              +  esc(r.path) + '</code>' + EXT_IC + '</a> → <code>' + esc(r.target) + '</code>'
-              +  (/^h2c:\/\//.test(r.target) ? ' <span class="tag cdn">XHTTP / gRPC</span>' : '') + '</div>';
+      const op = routeOpenable(r);
+      const pathHtml = op
+        ? '<a class="sd-rt-a" href="' + esc(rh) + '" target="_blank" rel="noopener" title="' + esc(rh) + '"><code>' + esc(r.path) + '</code>' + EXT_IC + '</a>'
+        : '<code>' + esc(r.path) + '</code>';
+      const seg = '<span class="rt-seg" data-rdom="' + esc(s.domain) + '" data-rpath="' + esc(r.path) + '">'
+                + '<button type="button" data-ropen="1"' + (op ? ' class="on"' : '') + '>' + esc(t('rr_open')) + '</button>'
+                + '<button type="button" data-ropen="0"' + (!op ? ' class="on"' : '') + '>' + esc(t('rr_inb')) + '</button></span>';
+      backend += '<div class="rt"><span class="rt-main ltr">' + pathHtml + ' → <code>' + esc(r.target) + '</code>'
+              +  (/^h2c:\/\//.test(r.target) ? ' <span class="tag cdn">XHTTP / gRPC</span>' : '') + '</span>' + seg + '</div>';
       // the x-ui inbound on that port and what does not fit between the two
       if (r.inbound){
         const ib = r.inbound;
@@ -6819,9 +6871,16 @@ function render(d){
       const disp = r.path.replace(/\*+$/, '') || '/';
       const stg = shortTgt(r.target);
       const hasW = (r.warn || []).length > 0;
-      rlinks.push('<a class="sd-rt ltr' + (hasW ? ' warn' : '') + '" href="' + esc(rh) + '" target="_blank" rel="noopener" title="'
-        + esc(rh + ' → ' + r.target) + '"><span>' + esc(disp) + '</span>'
-        + (stg ? '<em>' + esc(stg) + '</em>' : '') + EXT_IC + '</a>');
+      const op = routeOpenable(r);
+      if (op){
+        rlinks.push('<a class="sd-rt ltr' + (hasW ? ' warn' : '') + '" href="' + esc(rh) + '" target="_blank" rel="noopener" title="'
+          + esc(rh + ' → ' + r.target) + '"><span>' + esc(disp) + '</span>'
+          + (stg ? '<em>' + esc(stg) + '</em>' : '') + EXT_IC + '</a>');
+      } else {
+        rlinks.push('<span class="sd-rt inb ltr' + (hasW ? ' warn' : '') + '" title="'
+          + esc(r.path + ' → ' + r.target) + '"><span>' + esc(disp) + '</span>'
+          + (stg ? '<em>' + esc(stg) + '</em>' : '') + '</span>');
+      }
     }
     if (rlinks.length) be += '<span class="sd-rts">' + rlinks.join('') + '</span>';
     if (rw) be += '<span class="w">' + esc(t('sd_rw')) + '</span>';
@@ -6936,8 +6995,33 @@ function sdPaint(){
     h.querySelectorAll('[data-raw]').forEach(b => b.onclick = () => openRaw(b.dataset.raw));
     h.querySelectorAll('[data-cert]').forEach(b => b.onclick = () => toCaddy(b.dataset.cert));
     h.querySelectorAll('[data-renew]').forEach(b => b.onclick = () => renewCert(b.dataset.renew));
+    h.querySelectorAll('.rt-seg button').forEach(b => b.onclick = () => {
+      const seg = b.closest('.rt-seg');
+      setRouteRole(seg.dataset.rdom, seg.dataset.rpath, b.dataset.ropen === '1');
+    });
   }
   $('#sd-close').onclick = sdClose;
+}
+async function setRouteRole(domain, rpath, openable){
+  if (busy) return;
+  const r = await api('api/route-role', {domain, path: rpath, openable});
+  if (!r.ok){ toast(r.out || t('toast_failed'), true); return; }
+  // sync the matching row inside the open edit form if present
+  if (EDITING && EDITING.domain === domain){
+    for (const row of document.querySelectorAll('#routes .route')){
+      if (normPath(row.querySelector('.r-path').value) === normPath(rpath)){
+        const inp = row.querySelector('.r-role input[value="' + (openable ? 'open' : 'inb') + '"]');
+        if (inp) inp.checked = true;
+        row.dataset.roleManual = '1';
+      }
+    }
+  }
+  if (STATE && STATE.sites){
+    const site = STATE.sites.find(x => x.domain === domain);
+    const rt = site && site.routes.find(x => x.path === rpath);
+    if (rt) rt.openable = openable;
+    renderState(STATE);
+  }
 }
 function sdClose(){ if (!busy){ SEL = null; stopEdit(); } }
 $('#sd-scrim').onclick = sdClose;
@@ -7367,9 +7451,11 @@ async function renewCert(domain){
 const ROUTE_KINDS = ['web', 'ws', 'h2c'];
 let ROUTE_N = 0;
 function routeKind(row){ return (row.querySelector('.r-kind input:checked') || {}).value || 'web'; }
+function routeRole(row){ return ((row.querySelector('.r-role input:checked') || {}).value || 'open') === 'open'; }
 function routeTexts(row){
   const k = routeKind(row);
   row.querySelectorAll('.r-kind span').forEach((e, i) => e.textContent = t('rk_' + ROUTE_KINDS[i]));
+  row.querySelectorAll('.r-role span').forEach((e, i) => e.textContent = t(i === 0 ? 'rr_open' : 'rr_inb'));
   row.querySelector('.r-path').placeholder = {web: '/sub/', ws: '/gaming', h2c: '/k8Jq2xVt'}[k];
   row.querySelector('.r-target').placeholder = {web: '2096', ws: '3305', h2c: '3103'}[k];
   row.querySelector('.r-help').innerHTML = t('rh_' + k);
@@ -7386,23 +7472,35 @@ function normPath(p){
   return p;
 }
 
-function addRouteRow(path, target, kind){
+function addRouteRow(path, target, kind, openable){
   target = target || '';
   if (/^h2c:\/\//.test(target)){ kind = 'h2c'; target = target.slice(6).replace(/^127\.0\.0\.1:(\d+)$/, '$1'); }
   kind = ROUTE_KINDS.includes(kind) ? kind : 'web';
+  const op = typeof openable === 'boolean' ? openable : (kind === 'web');
   const n = ++ROUTE_N;
   const row = document.createElement('div');
   row.className = 'route';
+  if (typeof openable === 'boolean') row.dataset.roleManual = '1';
   row.innerHTML = '<input type="text" class="r-path ltr" dir="ltr"><span class="arr">→</span>'
                 + '<input type="text" class="r-target ltr" dir="ltr">'
                 + '<button type="button" class="link" aria-label="remove">✕</button>'
-                + '<div class="r-kind pills sm">'
+                + '<div class="r-opts"><div class="r-kind pills sm">'
                 + ROUTE_KINDS.map(k => '<label><input type="radio" name="rk' + n + '" value="' + k + '"><span></span></label>').join('')
-                + '</div><div class="hint r-help"></div><div class="r-warn" hidden></div>';
+                + '</div><div class="r-role pills sm">'
+                + '<label><input type="radio" name="rr' + n + '" value="open"><span></span></label>'
+                + '<label><input type="radio" name="rr' + n + '" value="inb"><span></span></label>'
+                + '</div></div><div class="hint r-help"></div><div class="r-warn" hidden></div>';
   row.querySelector('.r-path').value = path || '';
   row.querySelector('.r-target').value = target;
   row.querySelector('.r-kind input[value="' + kind + '"]').checked = true;
-  row.querySelectorAll('.r-kind input').forEach(i => i.onchange = () => { routeTexts(row); routeCheck(row); });
+  row.querySelector('.r-role input[value="' + (op ? 'open' : 'inb') + '"]').checked = true;
+  row.querySelectorAll('.r-kind input').forEach(i => i.onchange = () => {
+    if (!row.dataset.roleManual){
+      row.querySelector('.r-role input[value="' + (routeKind(row) === 'web' ? 'open' : 'inb') + '"]').checked = true;
+    }
+    routeTexts(row); routeCheck(row);
+  });
+  row.querySelectorAll('.r-role input').forEach(i => i.onchange = () => { row.dataset.roleManual = '1'; });
   row.querySelector('.r-path').onblur = e => { e.target.value = normPath(e.target.value); routeCheck(row); };
   row.querySelectorAll('.r-path, .r-target').forEach(i => i.oninput = () => routeCheck(row));
   routeTexts(row);
@@ -7423,7 +7521,7 @@ function rowRoute(r){
     if (/^\d+$/.test(target)) target = '127.0.0.1:' + target;
     target = 'h2c://' + target;
   }
-  return {path: normPath(r.querySelector('.r-path').value), target, kind};
+  return {path: normPath(r.querySelector('.r-path').value), target, kind, openable: routeRole(r)};
 }
 function readRoutes(){
   return [...document.querySelectorAll('#routes .route')].map(rowRoute).filter(r => r.path || r.target);
@@ -7453,6 +7551,7 @@ function routeCheck(row){
   const box = row.querySelector('.r-warn');
   const r = rowRoute(row);
   const ib = routeInbound(r.target);
+  if (ib && !row.dataset.roleManual) row.querySelector('.r-role input[value="inb"]').checked = true;
   const warn = ib ? routeProblems(r.target, r.path, $('#f-panel').checked, ib) : [];
   row.classList.toggle('bad', warn.length > 0);
   box.hidden = !ib;
@@ -7779,7 +7878,11 @@ function startEdit(s){
   syncCert();
   XRAY_TOUCHED = true;
   $('#routes').innerHTML = '';
-  for (const r of s.routes) addRouteRow(r.path, r.target, r.kind);
+  for (const r of s.routes){
+    const op = typeof r.openable === 'boolean' ? r.openable
+      : !(r.kind === 'ws' || r.kind === 'h2c' || /^h2c:\/\//.test(r.target || '') || r.inbound);
+    addRouteRow(r.path, r.target, r.kind, op);
+  }
   syncRoutes();
   routeCheckAll();
   $('#f-extra').value = s.extra || '';
