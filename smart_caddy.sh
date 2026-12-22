@@ -20,10 +20,15 @@
 # =============================================================================
 set -euo pipefail
 
-VERSION="1.8.0"
+VERSION="1.8.1"
 SELF_NAME="smart-caddy"
 
 # --- changes (newest first; the panel shows the last two) ---
+# v1.8.1 | 2026-12-22
+#  en: Sites list: each site and its openable paths/routes open in a new tab with one click, with an Openable / Inbound switch per route in both the drawer and the Add/Edit form.
+#  fa: فهرست سایت‌ها: هر سایت و مسیرهای قابل باز شدنش با یک کلیک در تب جدید باز می‌شوند، همراه با انتخاب «قابل باز شدن / اینباند» برای هر مسیر هم در فرم و هم در کشوی سایت.
+#  en: Update card: new changes are now also shown before and after an update when a newer build of the same version is published.
+#  fa: کارت به‌روزرسانی: از این به بعد حتی وقتی بیلد جدیدی از همان نسخه منتشر شود، تغییرات تازه قبل و بعد از آپدیت نمایش داده می‌شوند.
 # v1.8.0 | 2026-12-05
 #  en: A new look for the panel: a light and a dark theme (Auto follows your system), the side menu open with names, and quieter colours.
 #  fa: ظاهر تازهٔ پنل: تم روشن و تیره (حالت «خودکار» از سیستم تو پیروی می‌کند)، منوی کنار باز با اسم‌ها، و رنگ‌های آرام‌تر.
@@ -37,8 +42,6 @@ SELF_NAME="smart-caddy"
 #  fa: سایت‌هایی که دستی نوشته شده‌اند با ذخیره از فرم چیزی از دست نمی‌دهند: اسم‌های دیگر (www و...)، بدون فشرده‌سازی، و بلوک‌های دیگر فایل (مثلاً بلوک http:// خود سایت برای یک فایل بررسی).
 #  en: A route to a Reality inbound explains why it cannot work, and when that inbound already reaches clients on 443 it offers to delete the unused route.
 #  fa: مسیری که به یک اینباند Reality می‌رود توضیح می‌دهد چرا کار نمی‌کند، و اگر آن اینباند همین الان روی 443 به کلاینت‌ها می‌رسد، پاک کردن مسیر بی‌استفاده را پیشنهاد می‌دهد.
-#  en: Sites list: each site and its openable paths/routes open in a new tab with one click, with an Openable / Inbound switch per route in both the drawer and the Add/Edit form.
-#  fa: فهرست سایت‌ها: هر سایت و مسیرهای قابل باز شدنش با یک کلیک در تب جدید باز می‌شوند، همراه با انتخاب «قابل باز شدن / اینباند» برای هر مسیر هم در فرم و هم در کشوی سایت.
 # v1.7.3 | 2026-12-04
 #  en: Sites list: a route that goes to an x-ui inbound shows which inbound it is, and warns when the two cannot connect - for example a TLS inbound behind a plain backend, https:// to an inbound without TLS, a path that does not match, or Reality behind Caddy - with how to fix it.
 #  fa: فهرست سایت‌ها: مسیری که به یک اینباند x-ui می‌رود نشان می‌دهد کدام اینباند است و اگر این دو به هم وصل نشوند هشدار می‌دهد - مثلاً اینباند TLS پشت بک‌اند ساده، https:// به اینباند بدون TLS، مسیری که با اینباند یکی نیست، یا Reality پشت Caddy - همراه با راه درست کردنش.
@@ -3807,9 +3810,17 @@ def update_check():
     except OSError:
         cur = b""
     m = re.search(rb'^VERSION="([^"]+)"', new, re.M)
+    new_ch = parse_changes(new, 2)
+    news = [c for c in new_ch if vtuple(c["v"]) > vtuple(VERSION)]
+    if not news and new != cur and new_ch and new_ch[0]["v"] == VERSION:
+        cur0 = CHANGES[0] if CHANGES and CHANGES[0]["v"] == VERSION else {"en": [], "fa": []}
+        en_diff = [x for x in new_ch[0]["en"] if x not in cur0["en"]]
+        fa_diff = [x for x in new_ch[0]["fa"] if x not in cur0["fa"]]
+        if en_diff or fa_diff:
+            news = [{"v": new_ch[0]["v"], "date": new_ch[0]["date"], "en": en_diff, "fa": fa_diff}]
     return {"ok": True, "available": new != cur, "installed": VERSION,
             "latest": m.group(1).decode() if m else "?",
-            "news": [c for c in parse_changes(new, 2) if vtuple(c["v"]) > vtuple(VERSION)],
+            "news": news,
             "installed_build": hashlib.sha256(cur).hexdigest()[:12],
             "latest_build": hashlib.sha256(new).hexdigest()[:12]}
 
@@ -7383,18 +7394,20 @@ function renderNews(){
     $('#news-body').innerHTML = '<div class="news"><ul>' + newsLines(cur[0]) + '</ul></div>';
   }
 }
+function newsKey(c){ return c ? c.v + '|' + (c.en || []).join('\n') : ''; }
 function maybeShowNews(d){
   const c = (d.changes || [])[0];
   if (!c || c.v !== d.version || document.querySelector('dialog[open]')) return;
+  const key = newsKey(c);
   let seen = '';
   try { seen = localStorage.getItem('sc-news-seen') || ''; } catch(_) {}
-  if (seen === c.v) return;
+  if (seen === key) return;
   $('#news-dlg').showModal();
   renderNews();
 }
 $('#news-dlg').addEventListener('close', () => {
   const c = ((STATE && STATE.changes) || [])[0];
-  try { if (c) localStorage.setItem('sc-news-seen', c.v); } catch(_) {}
+  try { if (c) localStorage.setItem('sc-news-seen', newsKey(c)); } catch(_) {}
 });
 $('#news-ok').onclick = () => $('#news-dlg').close();
 
