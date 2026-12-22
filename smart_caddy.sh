@@ -25,8 +25,8 @@ SELF_NAME="smart-caddy"
 
 # --- changes (newest first; the panel shows the last two) ---
 # v1.8.1 | 2026-12-22
-#  en: Sites list: each site and its paths/routes have an Openable tick (both in the drawer and in the form), and openable routes can have an optional name so the list shows only the name instead of long paths.
-#  fa: فهرست سایت‌ها: هر سایت و مسیرهایش تیک «قابل باز شدن» دارند (هم در کشوی سایت و هم در فرم)، و برای مسیرهای قابل باز شدن می‌توان نام اختیاری گذاشت تا در لیست فقط همان نام نمایش داده شود و شلوغ نشود.
+#  en: Sites list: each site and its paths/routes have an Openable tick and an optional name (both in the drawer and in the form) - named items show only their name (hover for the full path), and openable ones are tinted with your accent colour and grouped first.
+#  fa: فهرست سایت‌ها: هر سایت و مسیرهایش تیک «قابل باز شدن» و نام اختیاری دارند (هم در کشوی سایت و هم در فرم) - مسیرهای نام‌دار فقط نامشان را نشان می‌دهند (با نگه داشتن موس مسیر کامل دیده می‌شود) و مسیرهای قابل باز شدن با رنگ تم در ابتدا مرتب می‌شوند.
 #  en: Update card: new changes are now also shown before and after an update when a newer build of the same version is published.
 #  fa: کارت به‌روزرسانی: از این به بعد حتی وقتی بیلد جدیدی از همان نسخه منتشر شود، تغییرات تازه قبل و بعد از آپدیت نمایش داده می‌شوند.
 # v1.8.0 | 2026-12-05
@@ -6883,7 +6883,7 @@ function render(d){
     }
     notes += '<label class="rt-chk" data-rdom="' + esc(s.domain) + '" data-rpath=""><input type="checkbox"'
            + (siteOpen ? ' checked' : '') + '><span>' + esc(t('rr_open')) + '</span></label>';
-    if (siteOpen && s.paths.length){
+    if (s.paths.length){
       notes += '<input type="text" class="rt-lbl" maxlength="40" data-rdom="' + esc(s.domain) + '" data-rpath="" value="'
              + esc((s.path_label || '').trim()) + '" placeholder="' + esc(t('rr_name')) + '">';
     }
@@ -6916,10 +6916,8 @@ function render(d){
       const pathHtml = op
         ? '<a class="sd-rt-a" href="' + esc(rh) + '" target="_blank" rel="noopener" title="' + esc(rh) + '"><code>' + esc(r.path) + '</code>' + EXT_IC + '</a>'
         : '<code>' + esc(r.path) + '</code>';
-      const lblInp = op
-        ? '<input type="text" class="rt-lbl" maxlength="40" data-rdom="' + esc(s.domain) + '" data-rpath="' + esc(r.path)
-          + '" value="' + esc(rlbl) + '" placeholder="' + esc(t('rr_name')) + '">'
-        : '';
+      const lblInp = '<input type="text" class="rt-lbl" maxlength="40" data-rdom="' + esc(s.domain) + '" data-rpath="' + esc(r.path)
+                   + '" value="' + esc(rlbl) + '" placeholder="' + esc(t('rr_name')) + '">';
       const chk = '<label class="rt-chk" data-rdom="' + esc(s.domain) + '" data-rpath="' + esc(r.path) + '">'
                 + '<input type="checkbox"' + (op ? ' checked' : '') + '><span>' + esc(t('rr_open')) + '</span></label>';
       backend += '<div class="rt"><span class="rt-main ltr">' + pathHtml + ' → <code>' + esc(r.target) + '</code>'
@@ -6965,7 +6963,11 @@ function render(d){
             + esc(p) + '</span>' + EXT_IC + '</a>');
         }
       } else {
-        inbLinks.push('<span class="sd-rt inb ltr" title="' + esc(p) + '"><span>' + esc(p) + '</span></span>');
+        if (plbl){
+          inbLinks.push('<span class="sd-rt inb named" title="' + esc(p) + '"><span>' + esc(plbl) + '</span></span>');
+        } else {
+          inbLinks.push('<span class="sd-rt inb ltr" title="' + esc(p) + '"><span>' + esc(p) + '</span></span>');
+        }
       }
     }
     for (const r of s.routes){
@@ -6985,9 +6987,14 @@ function render(d){
             + (stg ? '<em>' + esc(stg) + '</em>' : '') + EXT_IC + '</a>');
         }
       } else {
-        inbLinks.push('<span class="sd-rt inb ltr' + (hasW ? ' warn' : '') + '" title="'
-          + esc(r.path + ' → ' + r.target) + '"><span>' + esc(disp) + '</span>'
-          + (stg ? '<em>' + esc(stg) + '</em>' : '') + '</span>');
+        if (rlbl){
+          inbLinks.push('<span class="sd-rt inb named' + (hasW ? ' warn' : '') + '" title="'
+            + esc(r.path + ' → ' + r.target) + '"><span>' + esc(rlbl) + '</span></span>');
+        } else {
+          inbLinks.push('<span class="sd-rt inb ltr' + (hasW ? ' warn' : '') + '" title="'
+            + esc(r.path + ' → ' + r.target) + '"><span>' + esc(disp) + '</span>'
+            + (stg ? '<em>' + esc(stg) + '</em>' : '') + '</span>');
+        }
       }
     }
     const rlinks = openLinks.concat(inbLinks);
@@ -7083,7 +7090,7 @@ function sdFilter(){
   let any = false;
   document.querySelectorAll('#sd-items [data-sel]').forEach(b => {
     const r = ROWS[+b.dataset.sel];
-    const hay = (r.s.domain + ' ' + (r.s.name || '') + ' ' + (r.s.target || '') + ' ' + r.s.routes.map(x => x.path + ' ' + x.target).join(' ')).toLowerCase();
+    const hay = (r.s.domain + ' ' + (r.s.name || '') + ' ' + (r.s.path_label || '') + ' ' + (r.s.target || '') + ' ' + r.s.routes.map(x => x.path + ' ' + x.target + ' ' + (x.label || '')).join(' ')).toLowerCase();
     b.hidden = !((FILT === 'all' || r[FILT]) && (!q || hay.includes(q)));
     if (!b.hidden) any = true;
   });
@@ -7117,7 +7124,9 @@ function sdPaint(){
         const v = inp.value.trim();
         if (v === inp.dataset.orig) return;
         inp.dataset.orig = v;
-        setRouteRole(inp.dataset.rdom, inp.dataset.rpath, true, v);
+        const chk = [...h.querySelectorAll('.rt-chk')].find(c => c.dataset.rpath === inp.dataset.rpath);
+        const op = chk ? chk.querySelector('input').checked : true;
+        setRouteRole(inp.dataset.rdom, inp.dataset.rpath, op, v);
       };
       inp.onblur = saveLbl;
       inp.onkeydown = e => { if (e.key === 'Enter'){ e.preventDefault(); inp.blur(); } };
@@ -7136,20 +7145,14 @@ async function setRouteRole(domain, rpath, openable, label){
     if (!rpath){
       $('#f-path-open').checked = openable;
       const pl = $('#f-path-lbl');
-      if (pl){
-        if (typeof label === 'string') pl.value = label;
-        pl.hidden = !openable;
-      }
+      if (pl && typeof label === 'string') pl.value = label;
     } else {
       for (const row of document.querySelectorAll('#routes .route')){
         if (normPath(row.querySelector('.r-path').value) === normPath(rpath)){
           const inp = row.querySelector('.r-role input');
           if (inp) inp.checked = openable;
           const li = row.querySelector('.r-lbl');
-          if (li){
-            if (typeof label === 'string') li.value = label;
-            li.hidden = !openable;
-          }
+          if (li && typeof label === 'string') li.value = label;
           row.dataset.roleManual = '1';
         }
       }
@@ -7174,7 +7177,6 @@ async function setRouteRole(domain, rpath, openable, label){
 }
 function sdClose(){ if (!busy){ SEL = null; stopEdit(); } }
 $('#sd-scrim').onclick = sdClose;
-$('#f-path-open').onchange = e => { $('#f-path-lbl').hidden = !e.target.checked; };
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && document.documentElement.classList.contains('sdopen') && !$('#raw').open) sdClose();
 });
@@ -7650,18 +7652,14 @@ function addRouteRow(path, target, kind, openable, label){
   row.querySelector('.r-role input').checked = op;
   const lblInp = row.querySelector('.r-lbl');
   lblInp.value = label || '';
-  lblInp.hidden = !op;
   row.querySelectorAll('.r-kind input').forEach(i => i.onchange = () => {
     if (!row.dataset.roleManual){
-      const nextOp = (routeKind(row) === 'web');
-      row.querySelector('.r-role input').checked = nextOp;
-      lblInp.hidden = !nextOp;
+      row.querySelector('.r-role input').checked = (routeKind(row) === 'web');
     }
     routeTexts(row); routeCheck(row);
   });
-  row.querySelector('.r-role input').onchange = e => {
+  row.querySelector('.r-role input').onchange = () => {
     row.dataset.roleManual = '1';
-    lblInp.hidden = !e.target.checked;
   };
   row.querySelector('.r-path').onblur = e => { e.target.value = normPath(e.target.value); routeCheck(row); };
   row.querySelectorAll('.r-path, .r-target').forEach(i => i.oninput = () => routeCheck(row));
@@ -7716,8 +7714,6 @@ function routeCheck(row){
   const ib = routeInbound(r.target);
   if (ib && !row.dataset.roleManual){
     row.querySelector('.r-role input').checked = false;
-    const li = row.querySelector('.r-lbl');
-    if (li) li.hidden = true;
   }
   const warn = ib ? routeProblems(r.target, r.path, $('#f-panel').checked, ib) : [];
   row.classList.toggle('bad', warn.length > 0);
@@ -8038,7 +8034,6 @@ function startEdit(s){
   $('#f-path').value    = s.paths.length ? s.paths[0] : '';
   $('#f-path-open').checked = s.path_open !== false;
   $('#f-path-lbl').value = s.path_label || '';
-  $('#f-path-lbl').hidden = !(s.path_open !== false);
   $('#f-host').value    = s.host_header || '';
   $('#f-panel').checked = !!(s.insecure || s.nobuffer);
   $('#f-notls').checked = !!s.no_tls;
@@ -8105,7 +8100,6 @@ function stopEdit(){
   $('#f-noenc').checked = false;
   $('#f-path-open').checked = true;
   $('#f-path-lbl').value = '';
-  $('#f-path-lbl').hidden = false;
   $('#f-blocks').value = '';
   $('#sec-extra').open = false;
   syncExtra();
