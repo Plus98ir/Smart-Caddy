@@ -29,8 +29,8 @@ SELF_NAME="smart-caddy"
 #  fa: فعال و غیرفعال کردن سایت‌ها و مسیرها: هر دامنه یا مسیر را با یک کلیک موقتاً غیرفعال کن (بدون پاک شدن تنظیمات)، با نشانگر قرمز «غیرفعال»، فیلتر غیرفعال‌ها و حفظ وضعیت پس از ذخیره فرم.
 #  en: Sites list: display the site's Name on top in bold with the domain underneath, making named services easier to scan at a glance.
 #  fa: فهرست سایت‌ها: نام سایت به صورت پررنگ در بالا و دامنه زیر آن نمایش داده می‌شود تا پیدا کردن سرویس‌ها سریع‌تر شود.
-#  en: DNSGuard installed after Smart-Caddy: doctor now detects when DNSGuard owns :80/:443 while Caddy is still on direct ports, and repair automatically moves Caddy behind DNSGuard and registers all sites in SNI_LOCAL_NAMES.
-#  fa: نصب DNSGuard بعد از Smart-Caddy: دستور doctor حالا این حالت را تشخیص می‌دهد و repair به صورت خودکار Caddy را پشت DNSGuard منتقل کرده و همه سایت‌ها را در SNI_LOCAL_NAMES ثبت می‌کند.
+#  en: Front proxy installed after Smart-Caddy (DNSGuard, Xray, Nginx, HAProxy, etc.): doctor detects when another program owns :443 while Caddy is still on direct ports, and repair automatically moves Caddy to loopback (127.0.0.1:8444/8081 + PROXY protocol), rebinds all sites, and registers them in DNSGuard when present.
+#  fa: نصب پروکسی جلوی Smart-Caddy (مثل DNSGuard، Xray، Nginx، HAProxy و...): دستور doctor حالا وقتی برنامهٔ دیگری پورت 443 را گرفته باشد تشخیص می‌دهد و repair به صورت خودکار Caddy را روی loopback می‌برد، همه سایت‌ها را به 127.0.0.1 متصل می‌کند و در صورت وجود DNSGuard دامنه‌ها را هم در SNI_LOCAL_NAMES ثبت می‌کند.
 # v1.8.1 | 2026-12-22
 #  en: Sites list: each site and its paths/routes have an Openable tick and an optional name (both in the drawer and in the form) - named items show only their name (hover for the full path), and openable ones are tinted with your accent colour and grouped first.
 #  fa: فهرست سایت‌ها: هر سایت و مسیرهایش تیک «قابل باز شدن» و نام اختیاری دارند (هم در کشوی سایت و هم در فرم) - مسیرهای نام‌دار فقط نامشان را نشان می‌دهند (با نگه داشتن موس مسیر کامل دیده می‌شود) و مسیرهای قابل باز شدن با رنگ تم در ابتدا مرتب می‌شوند.
@@ -453,14 +453,14 @@ apply() {
 	local log; log=$(mktemp)
 
 	# a new bind address needs HTTP/3 off too when UDP 443 is taken
-	ensure_dnsguard_front
-	if [[ $DNSGUARD_CHANGED -eq 1 ]]; then
+	ensure_front_proxy
+	if [[ $FRONT_PROXY_CHANGED -eq 1 ]]; then
 		if caddy_validate >/dev/null 2>&1; then
 			clear_stage
-			systemctl restart caddy 2>/dev/null && ok "Caddy restarted behind DNSGuard" \
+			systemctl restart caddy 2>/dev/null && ok "Caddy restarted behind front proxy" \
 				|| { warn "Caddy did not start:"; last_caddy_error | sed 's/^/       /'; }
 		else
-			rollback; warn "Caddy rejected the DNSGuard front-proxy change - files restored"
+			rollback; warn "Caddy rejected the front-proxy change - files restored"
 		fi
 	fi
 	ensure_h3_off
@@ -852,14 +852,14 @@ cmd_install() {
 		ok "already present - left alone"
 		ACME_EMAIL=$(grep -oP '^\s*email\s+\K\S+' "$CADDYFILE" | head -1 || true)
 	fi
-	ensure_dnsguard_front
-	if [[ $DNSGUARD_CHANGED -eq 1 ]]; then
+	ensure_front_proxy
+	if [[ $FRONT_PROXY_CHANGED -eq 1 ]]; then
 		if caddy_validate >/dev/null 2>&1; then
 			clear_stage
-			systemctl restart caddy 2>/dev/null && ok "Caddy restarted behind DNSGuard" \
+			systemctl restart caddy 2>/dev/null && ok "Caddy restarted behind front proxy" \
 				|| { warn "Caddy did not start:"; last_caddy_error | sed 's/^/       /'; }
 		else
-			rollback; warn "Caddy rejected the DNSGuard front-proxy change - files restored"
+			rollback; warn "Caddy rejected the front-proxy change - files restored"
 		fi
 	fi
 	ensure_h3_off
@@ -2579,19 +2579,31 @@ remove_stock_default_site() {
 	write_inplace "$CADDYFILE" "$tmp"
 }
 
-# When DNSGuard is installed AFTER Smart-Caddy, Caddy is still bound to :80/:443
-# while DNSGuard now owns those ports. Move Caddy behind DNSGuard's SNI_LOCAL
-# ports, rebind sites to 127.0.0.1, and register all sites in SNI_LOCAL_NAMES.
-ensure_dnsguard_front() {
-	DNSGUARD_CHANGED=0
-	dnsguard_present || return 0
-	local hp http_p
-	hp="$(grep -oP '^SNI_LOCAL=[^:]*:\K\d+' "$DNSGUARD_ENV" | head -1 || true)"
-	http_p="$(grep -oP '^SNI_LOCAL_HTTP=[^:]*:\K\d+' "$DNSGUARD_ENV" | head -1 || true)"
+# When DNSGuard or any other program (Xray, Nginx, HAProxy, ...) takes :443
+# AFTER Smart-Caddy was installed, move Caddy to loopback (8081/8444 + PROXY
+# protocol), rebind sites to 127.0.0.1, and register them in DNSGuard if present.
+ensure_front_proxy() {
+	FRONT_PROXY_CHANGED=0
+	local has_dg=0 o443="" front_name=""
+	dnsguard_present && has_dg=1
+	local cur_fp; cur_fp="$(caddy_front_port)"
+	if [[ $has_dg -eq 0 ]]; then
+		[[ -n "$cur_fp" ]] && return 0
+		o443="$(port_owner 443)"
+		[[ -z "$o443" || "$o443" == caddy ]] && return 0
+		front_name="$o443"
+	else
+		front_name="DNSGuard"
+	fi
+
+	local hp="" http_p=""
+	if [[ $has_dg -eq 1 ]]; then
+		hp="$(grep -oP '^SNI_LOCAL=[^:]*:\K\d+' "$DNSGUARD_ENV" | head -1 || true)"
+		http_p="$(grep -oP '^SNI_LOCAL_HTTP=[^:]*:\K\d+' "$DNSGUARD_ENV" | head -1 || true)"
+	fi
 	[[ -z "$hp" ]] && hp=8444
 	[[ -z "$http_p" ]] && http_p=8081
 
-	local cur_fp; cur_fp="$(caddy_front_port)"
 	if [[ "$cur_fp" != "$hp" ]]; then
 		stage_edit "$CADDYFILE"
 		python3 - "$CADDYFILE" "$http_p" "$hp" <<'DG_GLOBAL_PY'
@@ -2649,8 +2661,8 @@ out = ["{"] + prefix + clean + ["}"] + rest
 with open(path, "w", encoding="utf-8") as fh:
     fh.write("\n".join(out).rstrip("\n") + "\n")
 DG_GLOBAL_PY
-		DNSGUARD_CHANGED=1
-		ok "Caddyfile switched behind DNSGuard (127.0.0.1:$http_p / 127.0.0.1:$hp + proxy_protocol)"
+		FRONT_PROXY_CHANGED=1
+		ok "Caddyfile switched behind $front_name (127.0.0.1:$http_p / 127.0.0.1:$hp + proxy_protocol)"
 	fi
 
 	# Ensure every active site binds 127.0.0.1 and has an http:// -> https:// block.
@@ -2662,21 +2674,21 @@ DG_GLOBAL_PY
 		if grep -qE '^\s*bind\s+' "$ff" && ! grep -qE '^\s*bind\s+127\.0\.0\.1' "$ff"; then
 			stage_edit "$ff"
 			sed -i -E 's/^([ \t]*bind)[ \t]+.+$/\1 127.0.0.1/' "$ff"
-			DNSGUARD_CHANGED=1
+			FRONT_PROXY_CHANGED=1
 			ok "$fd: rebound to 127.0.0.1"
 		elif ! grep -qE '^\s*bind\s+' "$ff"; then
 			stage_edit "$ff"
 			sed -i -E '0,/^[^#\t ][^{\n]*\{/{s/^([^#\t ][^{\n]*\{)$/\1\n\tbind 127.0.0.1/}' "$ff"
-			DNSGUARD_CHANGED=1
+			FRONT_PROXY_CHANGED=1
 			ok "$fd: added bind 127.0.0.1"
 		fi
 		if ! grep -qiE "^[ \t]*http://${fd//./\\.}([,: {]|\$)" "$ff"; then
 			stage_edit "$ff"
 			redirect_block "$fd" >> "$ff"
-			DNSGUARD_CHANGED=1
+			FRONT_PROXY_CHANGED=1
 			ok "$fd: added http -> https redirect block"
 		fi
-		if ! dnsguard_covers "$fd"; then
+		if [[ $has_dg -eq 1 ]] && ! dnsguard_covers "$fd"; then
 			local cur; cur="$(grep -oP '^SNI_LOCAL_NAMES=\K.*' "$DNSGUARD_ENV" | head -1 || true)"
 			if grep -q '^SNI_LOCAL_NAMES=' "$DNSGUARD_ENV"; then
 				sed -i "s|^SNI_LOCAL_NAMES=.*|SNI_LOCAL_NAMES=${cur:+$cur,}$fd|" "$DNSGUARD_ENV"
@@ -2695,6 +2707,8 @@ DG_GLOBAL_PY
 		else
 			warn "updated SNI_LOCAL_NAMES in $DNSGUARD_ENV but could not restart dnsguard"
 		fi
+	elif [[ $has_dg -eq 0 && $FRONT_PROXY_CHANGED -eq 1 ]]; then
+		dim "point $front_name's SNI/TLS passthrough at 127.0.0.1:$hp (PROXY protocol) and HTTP at 127.0.0.1:$http_p"
 	fi
 }
 
@@ -2728,14 +2742,14 @@ cmd_repair() {
 	else
 		ok "no leftover placeholder site"
 	fi
-	ensure_dnsguard_front
-	if [[ $DNSGUARD_CHANGED -eq 1 ]]; then
+	ensure_front_proxy
+	if [[ $FRONT_PROXY_CHANGED -eq 1 ]]; then
 		if caddy_validate >/dev/null 2>&1; then
 			clear_stage
-			systemctl restart caddy 2>/dev/null && ok "Caddy restarted behind DNSGuard" \
+			systemctl restart caddy 2>/dev/null && ok "Caddy restarted behind front proxy" \
 				|| { warn "Caddy did not start:"; last_caddy_error | sed 's/^/       /'; }
 		else
-			rollback; warn "Caddy rejected the DNSGuard front-proxy change - files restored"
+			rollback; warn "Caddy rejected the front-proxy change - files restored"
 		fi
 	fi
 	ensure_h3_off
@@ -3012,6 +3026,13 @@ cmd_doctor() {
 		hdr "6a Front proxy"
 		warn "DNSGuard is installed ($DNSGUARD_ENV) and owns :80/:443, but Caddy is still configured for direct :80/:443"
 		dim "fix: $SELF_NAME repair"
+	else
+		local o443; o443="$(port_owner 443)"
+		if [[ -n "$o443" && "$o443" != caddy ]]; then
+			hdr "6a Front proxy"
+			warn "another program ('$o443') owns :443, while Caddy is still configured for direct :80/:443"
+			dim "fix: $SELF_NAME repair"
+		fi
 	fi
 
 	hdr "6b Certificate renewal"

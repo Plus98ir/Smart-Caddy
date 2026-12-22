@@ -444,7 +444,7 @@ en:{
       ["xui fix","Puts the x-ui panel and subscription on 127.0.0.1, clears certificate fields Caddy does not need and sets the Sub URI. A backup is made first."],
       ["The real visitor IP, even behind Cloudflare","Only Cloudflare's own addresses are trusted for CF-Connecting-IP, so x-ui, Xray's gRPC and every app behind Caddy log the visitor and nobody can fake it."],
       ["HTTP/3 where it can work","When another program holds UDP 443 (Hysteria, for example), Caddy keeps to HTTP/1.1 and HTTP/2 there instead of failing after a reboot."],
-      ["repair and fixbind","Fix file permissions, add a missing bind to a site block, move Caddy behind DNSGuard if it was installed afterwards, and reload."]]]
+      ["repair and fixbind","Fix file permissions, add a missing bind to a site block, move Caddy behind any front proxy on :443 (DNSGuard, Xray, Nginx, HAProxy), and reload."]]]
   ],
 
   mH:"One port 443, shared by name",
@@ -598,7 +598,7 @@ fa:{
       ["xui fix","پنل و ساب x-ui را روی 127.0.0.1 می‌برد، فیلدهای گواهی‌ای را که Caddy لازم ندارد خالی می‌کند و Sub URI را تنظیم می‌کند. اول پشتیبان می‌گیرد."],
       ["IP واقعی بازدیدکننده، حتی پشت Cloudflare","فقط آدرس‌های خود Cloudflare برای CF-Connecting-IP معتبرند؛ پس x-ui، gRPC در Xray و هر برنامهٔ پشت Caddy خود کاربر را ثبت می‌کنند و کسی نمی‌تواند جعلش کند."],
       ["HTTP/3 فقط جایی که کار می‌کند","وقتی برنامهٔ دیگری (مثلاً Hysteria) پورت UDP 443 را دارد، Caddy آنجا روی HTTP/1.1 و HTTP/2 می‌ماند تا بعد از ریبوت از کار نیفتد."],
-      ["repair و fixbind","دسترسی فایل‌ها را درست می‌کند، bind جاافتاده را به بلاک سایت اضافه می‌کند، اگر DNSGuard بعد از Smart-Caddy نصب شده باشد Caddy را پشت آن می‌برد و reload می‌زند."]]]
+      ["repair و fixbind","دسترسی فایل‌ها را درست می‌کند، bind جاافتاده را به بلاک سایت اضافه می‌کند، اگر برنامهٔ دیگری (مثل DNSGuard، Xray، Nginx یا HAProxy) روی پورت 443 باشد Caddy را پشت آن می‌برد و reload می‌زند."]]]
   ],
 
   mH:"یک پورت 443، تقسیم‌شده با اسم",
