@@ -1494,7 +1494,7 @@ cmd_add() {
 	need_root add
 	local domain="${1:-}" target="${2:-}"
 	local host_header="" cert_mode="auto" dns_check=1
-	local paths="" insecure=0 nobuffer=0 preset="" wizard=0 strict_path=0 no_open=0
+	local paths="" insecure=0 nobuffer=0 preset="" wizard=0 strict_path=0 no_open=0 open_name=""
 	local behind_xray=0 listen_port="" replace=0 routes=() extra_file="" site_name=""
 	local aliases="" no_encode=0 blocks_file=""
 	local -A route_labels=()
@@ -1546,6 +1546,7 @@ cmd_add() {
 			--alias)        aliases="${aliases:+$aliases,}${2:?}"; shift 2 ;;
 			--no-encode)    no_encode=1;           shift ;;
 			--no-open)      no_open=1;             shift ;;
+			--open-name)    open_name="$(printf '%s' "${2-}" | tr -d '\000-\037|')"; shift 2 ;;
 			--blocks-file)  blocks_file="${2:?}";  shift 2 ;;
 			--name)         site_name="${2-}";     shift 2 ;;
 			--replace)      replace=1;             shift ;;
@@ -1849,6 +1850,7 @@ cmd_add() {
 		# --no-encode for checkers that read the raw HTML (e.g. Enamad)
 		[[ $no_encode -eq 1 || " ${route_specs[*]-} " == *" h2c://"* || "$target" == h2c://* ]] || echo -e "\tencode zstd gzip"
 		[[ $no_open -eq 1 ]] && echo -e "\t# openable: 0"
+		[[ -n "$open_name" ]] && echo -e "\t# openable-name: ${open_name:0:40}"
 		[[ -n "$tls_block" ]] && echo "$tls_block"
 
 		if [[ -n "$extra_file" && -s "$extra_file" ]]; then
@@ -3572,6 +3574,8 @@ def parse_site(text):
     would drop."""
     info = {"target": "", "routes": [], "paths": [], "strict_path": False,
             "path_open": not bool(re.search(r"^\s*# openable:\s*0\s*$", text, re.M)),
+            "path_label": (re.search(r"^\s*# openable-name:[ \t]*(.+?)[ \t]*$", text, re.M).group(1).strip()[:40]
+                           if re.search(r"^\s*# openable-name:[ \t]*(.+?)[ \t]*$", text, re.M) else ""),
             "host_header": "", "insecure": False, "nobuffer": False,
             "behind_xray": "behind an Xray fallback" in text, "listen_port": "",
             "no_tls": False, "form_ok": True, "unknown": [], "extra": "",
@@ -4583,6 +4587,9 @@ class Handler(BaseHTTPRequestHandler):
         if data.get("no_tls"):      args.append("--no-tls")
         if data.get("no_encode"):   args.append("--no-encode")
         if data.get("path_open") is False: args.append("--no-open")
+        plbl = re.sub(r"[\x00-\x1f\x7f|]", "", str(data.get("path_label", ""))).strip()[:40]
+        if plbl:
+            args += ["--open-name", plbl]
         for a in aliases:
             args += ["--alias", a]
 
@@ -4663,12 +4670,20 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": False, "out": "site not found"}, 404)
             text = open(fpath, encoding="utf-8").read()
             if not rpath:
-                # site-level openable flag (domain + Path prefix)
-                new_text = re.sub(r"^[ \t]*# openable:[ \t]*0[ \t]*\r?\n", "", text, flags=re.M)
-                if not openable:
-                    new_text, n = re.subn(r"^([^{#\n][^{\n]*\{\r?\n)", r"\1\t# openable: 0\n", new_text, count=1, flags=re.M)
-                    if not n:
-                        return self.send_json({"ok": False, "out": "site block not found"}, 404)
+                # site-level openable flag & optional display name (domain + Path prefix)
+                new_text = text
+                if has_open:
+                    new_text = re.sub(r"^[ \t]*# openable:[ \t]*0[ \t]*\r?\n", "", new_text, flags=re.M)
+                    if not openable:
+                        new_text, n = re.subn(r"^([^{#\n][^{\n]*\{\r?\n)", r"\1\t# openable: 0\n", new_text, count=1, flags=re.M)
+                        if not n:
+                            return self.send_json({"ok": False, "out": "site block not found"}, 404)
+                if has_label:
+                    new_text = re.sub(r"^[ \t]*# openable-name:[^\r\n]*\r?\n", "", new_text, flags=re.M)
+                    if rlabel:
+                        new_text, n = re.subn(r"^([^{#\n][^{\n]*\{\r?\n)", lambda m: f"{m.group(1)}\t# openable-name: {rlabel}\n", new_text, count=1, flags=re.M)
+                        if not n:
+                            return self.send_json({"ok": False, "out": "site block not found"}, 404)
             else:
                 pat = re.compile(r"^([ \t]*# route: )" + re.escape(rpath) + r"(?: \((ws|web|h2c)(?:,(open|inb))?\))?(?:[ \t]*\|[ \t]*(.*?))?[ \t]*$", re.M)
                 def _rep(m):
@@ -5531,7 +5546,8 @@ input[type=text].rt-lbl:focus{border-color:var(--acc);box-shadow:none}
 .rt-chk:hover{color:var(--ink);border-color:var(--stroke-2)}
 .rt-chk:has(input:checked){color:var(--ink);background:color-mix(in srgb,var(--acc) 14%,var(--glass-2));border-color:color-mix(in srgb,var(--acc) 55%,transparent)}
 .rt-chk input{width:13px;height:13px;margin:0;accent-color:var(--acc);cursor:pointer;flex:none}
-.path-open-row{margin-top:8px}
+.path-open-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.path-open-row input[type=text].rt-lbl[hidden]{display:none}
 .c-cert{color:var(--mut);font-size:12.5px}
 .c-cert.warn{color:var(--warn)}
 .c-cert.bad{color:var(--bad)}
@@ -5826,7 +5842,7 @@ html[dir=rtl] .stp button{padding:8px 8px 8px 14px}
         <div class="full-only">
           <label for="f-path"><span data-t="f_path">Path prefix</span> <span class="opt" data-t="optional">(optional)</span></label>
           <input type="text" id="f-path" placeholder="/secret-path">
-          <label class="rt-chk path-open-row"><input type="checkbox" id="f-path-open" checked><span data-t="rr_open">Openable</span></label>
+          <div class="path-open-row"><label class="rt-chk"><input type="checkbox" id="f-path-open" checked><span data-t="rr_open">Openable</span></label><input type="text" id="f-path-lbl" class="rt-lbl" maxlength="40" placeholder="Name (optional)"></div>
           <div class="hint" data-t="f_path_h"></div>
         </div>
       </div>
@@ -6609,6 +6625,7 @@ function applyLang(){
   });
   navTexts();
   formTexts();
+  const pl = $('#f-path-lbl'); if (pl) pl.placeholder = t('rr_name');
   renderPreview(DRAFT || BRAND);
   if (STATE) render(STATE);
   if (LOG) renderLog(LOG);
@@ -6866,6 +6883,10 @@ function render(d){
     }
     notes += '<label class="rt-chk" data-rdom="' + esc(s.domain) + '" data-rpath=""><input type="checkbox"'
            + (siteOpen ? ' checked' : '') + '><span>' + esc(t('rr_open')) + '</span></label>';
+    if (siteOpen && s.paths.length){
+      notes += '<input type="text" class="rt-lbl" maxlength="40" data-rdom="' + esc(s.domain) + '" data-rpath="" value="'
+             + esc((s.path_label || '').trim()) + '" placeholder="' + esc(t('rr_name')) + '">';
+    }
     if (s.behind_xray)   notes += '<span class="tag">' + esc(t('tag_behind_xray'))
                                 + (s.listen_port ? ' :' + esc(s.listen_port) : '') + '</span>';
     if (s.sni)           notes += '<span class="tag cdn" title="' + esc(t(s.sni_fallback ? 'sni_fb_h' : 'sni_nofb_h', s.sni, s.sni_fallback)) + '">'
@@ -6932,11 +6953,17 @@ function render(d){
     let be = s.target ? '<code>' + esc(s.target) + '</code>' : esc(t('sec_extra'));
     if (s.sni) be = esc(t('sni_cli'));
     const openLinks = [], inbLinks = [];
+    const plbl = (s.path_label || '').trim();
     for (const p of s.paths){
       const ph = routeHref(scheme, s.domain, p);
       if (siteOpen){
-        openLinks.push('<a class="sd-rt ltr" href="' + esc(ph) + '" target="_blank" rel="noopener" title="' + esc(ph) + '"><span>'
-          + esc(p) + '</span>' + EXT_IC + '</a>');
+        if (plbl){
+          openLinks.push('<a class="sd-rt named" href="' + esc(ph) + '" target="_blank" rel="noopener" title="' + esc(ph) + '"><span>'
+            + esc(plbl) + '</span>' + EXT_IC + '</a>');
+        } else {
+          openLinks.push('<a class="sd-rt ltr" href="' + esc(ph) + '" target="_blank" rel="noopener" title="' + esc(ph) + '"><span>'
+            + esc(p) + '</span>' + EXT_IC + '</a>');
+        }
       } else {
         inbLinks.push('<span class="sd-rt inb ltr" title="' + esc(p) + '"><span>' + esc(p) + '</span></span>');
       }
@@ -7108,6 +7135,11 @@ async function setRouteRole(domain, rpath, openable, label){
   if (EDITING && EDITING.domain === domain){
     if (!rpath){
       $('#f-path-open').checked = openable;
+      const pl = $('#f-path-lbl');
+      if (pl){
+        if (typeof label === 'string') pl.value = label;
+        pl.hidden = !openable;
+      }
     } else {
       for (const row of document.querySelectorAll('#routes .route')){
         if (normPath(row.querySelector('.r-path').value) === normPath(rpath)){
@@ -7126,8 +7158,10 @@ async function setRouteRole(domain, rpath, openable, label){
   if (STATE && STATE.sites){
     const site = STATE.sites.find(x => x.domain === domain);
     if (site){
-      if (!rpath) site.path_open = openable;
-      else {
+      if (!rpath){
+        site.path_open = openable;
+        if (typeof label === 'string') site.path_label = label;
+      } else {
         const rt = site.routes.find(x => x.path === rpath);
         if (rt){
           rt.openable = openable;
@@ -7140,6 +7174,7 @@ async function setRouteRole(domain, rpath, openable, label){
 }
 function sdClose(){ if (!busy){ SEL = null; stopEdit(); } }
 $('#sd-scrim').onclick = sdClose;
+$('#f-path-open').onchange = e => { $('#f-path-lbl').hidden = !e.target.checked; };
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && document.documentElement.classList.contains('sdopen') && !$('#raw').open) sdClose();
 });
@@ -8002,6 +8037,8 @@ function startEdit(s){
   $('#f-target').value  = s.target;
   $('#f-path').value    = s.paths.length ? s.paths[0] : '';
   $('#f-path-open').checked = s.path_open !== false;
+  $('#f-path-lbl').value = s.path_label || '';
+  $('#f-path-lbl').hidden = !(s.path_open !== false);
   $('#f-host').value    = s.host_header || '';
   $('#f-panel').checked = !!(s.insecure || s.nobuffer);
   $('#f-notls').checked = !!s.no_tls;
@@ -8067,6 +8104,8 @@ function stopEdit(){
   $('#f-aliases').value = '';
   $('#f-noenc').checked = false;
   $('#f-path-open').checked = true;
+  $('#f-path-lbl').value = '';
+  $('#f-path-lbl').hidden = false;
   $('#f-blocks').value = '';
   $('#sec-extra').open = false;
   syncExtra();
@@ -8191,6 +8230,7 @@ $('#add').onsubmit = async e => {
     routes: readRoutes(),
     paths: $('#f-path').value.trim() ? [$('#f-path').value.trim()] : [],
     path_open: $('#f-path-open').checked,
+    path_label: $('#f-path-lbl').value.trim(),
     host_header: $('#f-host').value.trim(),
     panel: $('#f-panel').checked,
     no_tls: $('#f-notls').checked,
