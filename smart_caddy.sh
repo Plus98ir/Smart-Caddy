@@ -37,6 +37,8 @@ SELF_NAME="smart-caddy"
 #  fa: سایت‌هایی که دستی نوشته شده‌اند با ذخیره از فرم چیزی از دست نمی‌دهند: اسم‌های دیگر (www و...)، بدون فشرده‌سازی، و بلوک‌های دیگر فایل (مثلاً بلوک http:// خود سایت برای یک فایل بررسی).
 #  en: A route to a Reality inbound explains why it cannot work, and when that inbound already reaches clients on 443 it offers to delete the unused route.
 #  fa: مسیری که به یک اینباند Reality می‌رود توضیح می‌دهد چرا کار نمی‌کند، و اگر آن اینباند همین الان روی 443 به کلاینت‌ها می‌رسد، پاک کردن مسیر بی‌استفاده را پیشنهاد می‌دهد.
+#  en: Sites list: each site and each of its paths/routes can be opened directly in a new tab with one click, both in the Sites table and inside the edit drawer.
+#  fa: فهرست سایت‌ها: هر سایت و هر کدام از مسیرهایش (path/route) به‌صورت جداگانه با یک کلیک در تب جدید باز می‌شوند، هم در جدول سایت‌ها و هم داخل کشوی ویرایش.
 # v1.7.3 | 2026-12-04
 #  en: Sites list: a route that goes to an x-ui inbound shows which inbound it is, and warns when the two cannot connect - for example a TLS inbound behind a plain backend, https:// to an inbound without TLS, a path that does not match, or Reality behind Caddy - with how to fix it.
 #  fa: فهرست سایت‌ها: مسیری که به یک اینباند x-ui می‌رود نشان می‌دهد کدام اینباند است و اگر این دو به هم وصل نشوند هشدار می‌دهد - مثلاً اینباند TLS پشت بک‌اند ساده، https:// به اینباند بدون TLS، مسیری که با اینباند یکی نیست، یا Reality پشت Caddy - همراه با راه درست کردنش.
@@ -5399,19 +5401,38 @@ textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-m
   gap:18px;align-items:center}
 .sd-th{padding:11px 20px;font-size:12.5px;font-weight:500;color:var(--mut);background:var(--glass-2);border-bottom:1px solid var(--stroke-2)}
 .sd-it{width:100%;padding:13px 20px;border:0;border-bottom:1px solid var(--stroke);border-radius:0;background:transparent;
-  text-align:start;color:var(--ink);font-size:13.5px;font-weight:400}
+  text-align:start;color:var(--ink);font-size:13.5px;font-weight:400;cursor:pointer;box-sizing:border-box}
+.sd-it:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .sd-items .sd-it:last-of-type{border-bottom:0}
 .sd-it:hover{background:var(--glass-2)}
 .sd-it.on{background:var(--glass-3)}
 .sd-it[hidden]{display:none}
 .sd-it > span{min-width:0}
-.c-dom b{display:block;font-family:var(--mono);font-weight:500;font-size:13.5px;direction:ltr;text-align:left;
+.dom-row{display:flex;align-items:center;gap:5px;min-width:0}
+.c-dom b{display:block;min-width:0;font-family:var(--mono);font-weight:500;font-size:13.5px;direction:ltr;text-align:left;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html[dir=rtl] .c-dom b{text-align:right}
+.sd-open{flex:none;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;
+  color:var(--dim);border:1px solid transparent;text-decoration:none;transition:color .15s,background .15s,border-color .15s}
+.sd-open:hover{color:var(--ink);background:var(--glass-3);border-color:var(--stroke-2)}
+.sd-open svg,.sd-rt svg,.sd-rt-a svg{width:12px;height:12px;flex:none}
 .c-dom small{display:block;color:var(--mut);font-size:12px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .c-be{color:var(--mut);font-size:12.5px;line-height:1.6}
 .c-be code{font-family:var(--mono);color:var(--ink);font-size:12.5px;background:none;padding:0}
-.c-be .w{display:block;color:var(--warn)}
+.c-be .w{display:block;color:var(--warn);margin-top:4px}
+.sd-rts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.sd-rt{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:7px;font-family:var(--mono);font-size:12px;
+  line-height:1.4;color:var(--ink);background:var(--glass-2);border:1px solid var(--stroke);text-decoration:none;max-width:100%;
+  transition:border-color .15s,background .15s,color .15s}
+.sd-rt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sd-rt em{font-style:normal;color:var(--dim);font-size:11px;flex:none}
+.sd-rt svg{color:var(--dim)}
+.sd-rt:hover{background:var(--glass-3);border-color:var(--accent);color:var(--ink);text-decoration:none}
+.sd-rt:hover svg{color:var(--accent)}
+.sd-rt.warn{border-color:var(--warn);color:var(--warn)}
+.sd-rt.warn svg{color:var(--warn)}
+.sd-rt-a{display:inline-flex;align-items:center;gap:4px;color:var(--ink);text-decoration:none;border-bottom:1px dashed var(--stroke-2)}
+.sd-rt-a:hover,.sd-rt-a:hover code{color:var(--accent);border-bottom-color:var(--accent)}
 .c-cert{color:var(--mut);font-size:12.5px}
 .c-cert.warn{color:var(--warn)}
 .c-cert.bad{color:var(--bad)}
@@ -5445,8 +5466,12 @@ html.sdopen{overflow:hidden}
 #sd-form .formnav{position:sticky;bottom:0;z-index:3;margin:16px 0 0;padding:14px 0;background:var(--bg);border-top:1px solid var(--stroke)}
 @media (max-width:900px){
   .sd-th{display:none}
-  .sd-it{grid-template-columns:10px minmax(0,1fr) auto;gap:12px}
-  .c-be,.c-tags,.sd-it .chev{display:none}
+  .sd-it{grid-template-columns:10px minmax(0,1fr) auto;gap:8px 12px}
+  .c-tags,.sd-it .chev{display:none}
+  .c-dom{grid-column:2;grid-row:1}
+  .c-cert{grid-column:3;grid-row:1;white-space:nowrap}
+  .c-be{grid-column:2/-1;grid-row:2}
+  .c-be:not(:has(.sd-rts,.w)){display:none}
   .sd-drawer{width:100vw;padding:0 16px}
 }
 
@@ -6705,13 +6730,30 @@ function render(d){
     return;
   }
 
+  const EXT_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5h5v5"/><path d="M10 14L19 5"/><path d="M19 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h4"/></svg>';
+  const routeHref = (scheme, domain, p) => {
+    let clean = (p || '').replace(/\*+$/, '');
+    if (!clean.startsWith('/')) clean = '/' + clean;
+    return scheme + domain + clean;
+  };
+  const shortTgt = tgt => {
+    const m = (tgt || '').match(/^(?:(?:https?|h2c):\/\/)?(?:127\.0\.0\.1|localhost)(:\d+)$/);
+    if (m) return m[1];
+    if (/^redirect:/i.test(tgt || '')) return 'redir';
+    return tgt || '';
+  };
+
   ROWS = [];
   d.sites.forEach((s, i) => {
     const pth = s.paths.length ? s.paths[0] : '';
     const scheme = (s.cert === 'none') ? 'http://' : 'https://';
     const url = scheme + s.domain + pth + (pth && !pth.endsWith('/') ? '/' : '');
     let notes = certTag(s);
-    if (s.paths.length)  notes += '<span class="tag">' + esc(t('tag_path')) + ' <span class="ltr">' + esc(pth) + '</span></span>';
+    for (const p of s.paths){
+      const ph = routeHref(scheme, s.domain, p);
+      notes += '<a class="tag sd-rt-a" href="' + esc(ph) + '" target="_blank" rel="noopener" title="' + esc(ph) + '">'
+             + esc(t('tag_path')) + ' <span class="ltr">' + esc(p) + '</span>' + EXT_IC + '</a>';
+    }
     if (s.behind_xray)   notes += '<span class="tag">' + esc(t('tag_behind_xray'))
                                 + (s.listen_port ? ' :' + esc(s.listen_port) : '') + '</span>';
     if (s.sni)           notes += '<span class="tag cdn" title="' + esc(t(s.sni_fallback ? 'sni_fb_h' : 'sni_nofb_h', s.sni, s.sni_fallback)) + '">'
@@ -6735,7 +6777,9 @@ function render(d){
               + '<div class="sline">' + t('sni_brw', sniSees(s)) + '</div>';
     }
     for (const r of s.routes){
-      backend += '<div class="rt ltr"><code>' + esc(r.path) + '</code> → <code>' + esc(r.target) + '</code>'
+      const rh = routeHref(scheme, s.domain, r.path);
+      backend += '<div class="rt ltr"><a class="sd-rt-a" href="' + esc(rh) + '" target="_blank" rel="noopener" title="' + esc(rh) + '"><code>'
+              +  esc(r.path) + '</code>' + EXT_IC + '</a> → <code>' + esc(r.target) + '</code>'
               +  (/^h2c:\/\//.test(r.target) ? ' <span class="tag cdn">XHTTP / gRPC</span>' : '') + '</div>';
       // the x-ui inbound on that port and what does not fit between the two
       if (r.inbound){
@@ -6764,7 +6808,22 @@ function render(d){
     if (!meta.length) meta.push('<bdi dir="ltr">' + esc(s.target || '') + '</bdi>');
     let be = s.target ? '<code>' + esc(s.target) + '</code>' : esc(t('sec_extra'));
     if (s.sni) be = esc(t('sni_cli'));
-    if (s.routes.length) be += ' · ' + bd(s.routes.length === 1 ? t('sd_route1') : t('sd_routes', s.routes.length));
+    const rlinks = [];
+    for (const p of s.paths){
+      const ph = routeHref(scheme, s.domain, p);
+      rlinks.push('<a class="sd-rt ltr" href="' + esc(ph) + '" target="_blank" rel="noopener" title="' + esc(ph) + '"><span>'
+        + esc(p) + '</span>' + EXT_IC + '</a>');
+    }
+    for (const r of s.routes){
+      const rh = routeHref(scheme, s.domain, r.path);
+      const disp = r.path.replace(/\*+$/, '') || '/';
+      const stg = shortTgt(r.target);
+      const hasW = (r.warn || []).length > 0;
+      rlinks.push('<a class="sd-rt ltr' + (hasW ? ' warn' : '') + '" href="' + esc(rh) + '" target="_blank" rel="noopener" title="'
+        + esc(rh + ' → ' + r.target) + '"><span>' + esc(disp) + '</span>'
+        + (stg ? '<em>' + esc(stg) + '</em>' : '') + EXT_IC + '</a>');
+    }
+    if (rlinks.length) be += '<span class="sd-rts">' + rlinks.join('') + '</span>';
     if (rw) be += '<span class="w">' + esc(t('sd_rw')) + '</span>';
     const cert = !isNaN(days) ? bd(t('days_left', days))
                : esc(t({pending: 'tag_pending', internal: 'tag_internal', xray: 'tag_xray', none: 'tag_none'}[s.cert] || '') || '—');
@@ -6829,15 +6888,22 @@ function sdRender(dh){
     sdFilter();
   });
   const chev = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
+  const extIc = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5h5v5"/><path d="M10 14L19 5"/><path d="M19 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h4"/></svg>';
   $('#sd-items').innerHTML = ROWS.map(r =>
-    '<button type="button" class="sd-it" data-sel="' + r.i + '"><span class="sdot ' + r.st + '"></span>'
-    + '<span class="c-dom"><b>' + esc(r.s.domain) + '</b>' + (r.s.name ? '<small>' + esc(r.s.name) + '</small>' : '') + '</span>'
+    '<div class="sd-it" role="button" tabindex="0" data-sel="' + r.i + '"><span class="sdot ' + r.st + '"></span>'
+    + '<span class="c-dom"><span class="dom-row"><b>' + esc(r.s.domain) + '</b>'
+    + '<a class="sd-open" href="' + esc(r.url) + '" target="_blank" rel="noopener" title="' + esc(r.url) + '" aria-label="' + esc(r.url) + '">' + extIc + '</a></span>'
+    + (r.s.name ? '<small>' + esc(r.s.name) + '</small>' : '') + '</span>'
     + '<span class="c-be">' + r.be + '</span><span class="c-cert ' + r.ccls + '">' + r.cert + '</span>'
-    + '<span class="c-tags">' + r.tg + '</span>' + chev + '</button>').join('')
+    + '<span class="c-tags">' + r.tg + '</span>' + chev + '</div>').join('')
     + '<div class="sd-none" id="sd-none" hidden>' + esc(t('sd_none')) + '</div>';
-  document.querySelectorAll('#sd-items [data-sel]').forEach(b => b.onclick = () => {
-    const s = SITES[+b.dataset.sel];
-    if (s && !(EDITING && EDITING.domain === s.domain)) startEdit(s);
+  document.querySelectorAll('#sd-items [data-sel]').forEach(b => {
+    const openRow = () => {
+      const s = SITES[+b.dataset.sel];
+      if (s && !(EDITING && EDITING.domain === s.domain)) startEdit(s);
+    };
+    b.onclick = e => { if (!e.target.closest('a,button')) openRow(); };
+    b.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('a,button')){ e.preventDefault(); openRow(); } };
   });
   $('#dlist-wrap').innerHTML = dh;
   sdFilter();
