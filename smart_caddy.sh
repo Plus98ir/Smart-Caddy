@@ -20,10 +20,17 @@
 # =============================================================================
 set -euo pipefail
 
-VERSION="1.8.1"
+VERSION="1.8.2"
 SELF_NAME="smart-caddy"
 
 # --- changes (newest first; the panel shows the last two) ---
+# v1.8.2 | 2026-12-22
+#  en: Enable / disable sites and individual paths: pause any domain or route with one click (without deleting its config), with clear red Disabled badges, a Disabled filter chip, and preserved state across form saves.
+#  fa: فعال و غیرفعال کردن سایت‌ها و مسیرها: هر دامنه یا مسیر را با یک کلیک موقتاً غیرفعال کن (بدون پاک شدن تنظیمات)، با نشانگر قرمز «غیرفعال»، فیلتر غیرفعال‌ها و حفظ وضعیت پس از ذخیره فرم.
+#  en: Sites list: display the site's Name on top in bold with the domain underneath, making named services easier to scan at a glance.
+#  fa: فهرست سایت‌ها: نام سایت به صورت پررنگ در بالا و دامنه زیر آن نمایش داده می‌شود تا پیدا کردن سرویس‌ها سریع‌تر شود.
+#  en: DNSGuard installed after Smart-Caddy: doctor now detects when DNSGuard owns :80/:443 while Caddy is still on direct ports, and repair automatically moves Caddy behind DNSGuard and registers all sites in SNI_LOCAL_NAMES.
+#  fa: نصب DNSGuard بعد از Smart-Caddy: دستور doctor حالا این حالت را تشخیص می‌دهد و repair به صورت خودکار Caddy را پشت DNSGuard منتقل کرده و همه سایت‌ها را در SNI_LOCAL_NAMES ثبت می‌کند.
 # v1.8.1 | 2026-12-22
 #  en: Sites list: each site and its paths/routes have an Openable tick and an optional name (both in the drawer and in the form) - named items show only their name (hover for the full path), and openable ones are tinted with your accent colour and grouped first.
 #  fa: فهرست سایت‌ها: هر سایت و مسیرهایش تیک «قابل باز شدن» و نام اختیاری دارند (هم در کشوی سایت و هم در فرم) - مسیرهای نام‌دار فقط نامشان را نشان می‌دهند (با نگه داشتن موس مسیر کامل دیده می‌شود) و مسیرهای قابل باز شدن با رنگ تم در ابتدا مرتب می‌شوند.
@@ -446,6 +453,16 @@ apply() {
 	local log; log=$(mktemp)
 
 	# a new bind address needs HTTP/3 off too when UDP 443 is taken
+	ensure_dnsguard_front
+	if [[ $DNSGUARD_CHANGED -eq 1 ]]; then
+		if caddy_validate >/dev/null 2>&1; then
+			clear_stage
+			systemctl restart caddy 2>/dev/null && ok "Caddy restarted behind DNSGuard" \
+				|| { warn "Caddy did not start:"; last_caddy_error | sed 's/^/       /'; }
+		else
+			rollback; warn "Caddy rejected the DNSGuard front-proxy change - files restored"
+		fi
+	fi
 	ensure_h3_off
 	ensure_real_ip quiet
 	# names the SNI router hands to Xray: their listener for Xray's fallback
@@ -834,6 +851,16 @@ cmd_install() {
 	else
 		ok "already present - left alone"
 		ACME_EMAIL=$(grep -oP '^\s*email\s+\K\S+' "$CADDYFILE" | head -1 || true)
+	fi
+	ensure_dnsguard_front
+	if [[ $DNSGUARD_CHANGED -eq 1 ]]; then
+		if caddy_validate >/dev/null 2>&1; then
+			clear_stage
+			systemctl restart caddy 2>/dev/null && ok "Caddy restarted behind DNSGuard" \
+				|| { warn "Caddy did not start:"; last_caddy_error | sed 's/^/       /'; }
+		else
+			rollback; warn "Caddy rejected the DNSGuard front-proxy change - files restored"
+		fi
 	fi
 	ensure_h3_off
 	ensure_real_ip
@@ -2552,6 +2579,125 @@ remove_stock_default_site() {
 	write_inplace "$CADDYFILE" "$tmp"
 }
 
+# When DNSGuard is installed AFTER Smart-Caddy, Caddy is still bound to :80/:443
+# while DNSGuard now owns those ports. Move Caddy behind DNSGuard's SNI_LOCAL
+# ports, rebind sites to 127.0.0.1, and register all sites in SNI_LOCAL_NAMES.
+ensure_dnsguard_front() {
+	DNSGUARD_CHANGED=0
+	dnsguard_present || return 0
+	local hp http_p
+	hp="$(grep -oP '^SNI_LOCAL=[^:]*:\K\d+' "$DNSGUARD_ENV" | head -1 || true)"
+	http_p="$(grep -oP '^SNI_LOCAL_HTTP=[^:]*:\K\d+' "$DNSGUARD_ENV" | head -1 || true)"
+	[[ -z "$hp" ]] && hp=8444
+	[[ -z "$http_p" ]] && http_p=8081
+
+	local cur_fp; cur_fp="$(caddy_front_port)"
+	if [[ "$cur_fp" != "$hp" ]]; then
+		stage_edit "$CADDYFILE"
+		python3 - "$CADDYFILE" "$http_p" "$hp" <<'DG_GLOBAL_PY'
+import re, sys
+
+path, http_p, https_p = sys.argv[1], sys.argv[2], sys.argv[3]
+text = open(path, encoding="utf-8").read()
+lines = text.splitlines()
+
+# Extract or create leading global options block { ... }.
+if lines and lines[0].strip() == "{":
+    depth, end = 0, 0
+    for i, ln in enumerate(lines):
+        s = ln.strip()
+        if s and not s.startswith("#"):
+            depth += s.count("{") - s.count("}")
+        if depth == 0:
+            end = i
+            break
+    gbody = lines[1:end]
+    rest = lines[end + 1:]
+else:
+    gbody = []
+    rest = lines
+
+# Strip stale http_port / https_port / auto_https lines inside global block.
+clean = []
+for ln in gbody:
+    st = ln.strip()
+    if re.match(r"^(http_port|https_port|auto_https)\b", st):
+        continue
+    clean.append(ln)
+
+has_pp = any("proxy_protocol" in ln for ln in clean)
+prefix = [
+    f"\thttp_port {http_p}",
+    f"\thttps_port {https_p}",
+    "\tauto_https disable_redirects",
+]
+if not has_pp:
+    prefix += [
+        "\tservers {",
+        "\t\tlistener_wrappers {",
+        "\t\t\tproxy_protocol {",
+        "\t\t\t\ttimeout 5s",
+        "\t\t\t\tallow 127.0.0.1/32",
+        "\t\t\t}",
+        "\t\t\ttls",
+        "\t\t}",
+        "\t\tprotocols h1 h2",
+        "\t}",
+    ]
+
+out = ["{"] + prefix + clean + ["}"] + rest
+with open(path, "w", encoding="utf-8") as fh:
+    fh.write("\n".join(out).rstrip("\n") + "\n")
+DG_GLOBAL_PY
+		DNSGUARD_CHANGED=1
+		ok "Caddyfile switched behind DNSGuard (127.0.0.1:$http_p / 127.0.0.1:$hp + proxy_protocol)"
+	fi
+
+	# Ensure every active site binds 127.0.0.1 and has an http:// -> https:// block.
+	local ff fd added_dg=0
+	shopt -s nullglob
+	for ff in "$SITES_DIR"/*.caddy; do
+		fd="$(basename "$ff" .caddy)"
+		grep -q 'behind an Xray fallback' "$ff" && continue
+		if grep -qE '^\s*bind\s+' "$ff" && ! grep -qE '^\s*bind\s+127\.0\.0\.1' "$ff"; then
+			stage_edit "$ff"
+			sed -i -E 's/^([ \t]*bind)[ \t]+.+$/\1 127.0.0.1/' "$ff"
+			DNSGUARD_CHANGED=1
+			ok "$fd: rebound to 127.0.0.1"
+		elif ! grep -qE '^\s*bind\s+' "$ff"; then
+			stage_edit "$ff"
+			sed -i -E '0,/^[^#\t ][^{\n]*\{/{s/^([^#\t ][^{\n]*\{)$/\1\n\tbind 127.0.0.1/}' "$ff"
+			DNSGUARD_CHANGED=1
+			ok "$fd: added bind 127.0.0.1"
+		fi
+		if ! grep -qiE "^[ \t]*http://${fd//./\\.}([,: {]|\$)" "$ff"; then
+			stage_edit "$ff"
+			redirect_block "$fd" >> "$ff"
+			DNSGUARD_CHANGED=1
+			ok "$fd: added http -> https redirect block"
+		fi
+		if ! dnsguard_covers "$fd"; then
+			local cur; cur="$(grep -oP '^SNI_LOCAL_NAMES=\K.*' "$DNSGUARD_ENV" | head -1 || true)"
+			if grep -q '^SNI_LOCAL_NAMES=' "$DNSGUARD_ENV"; then
+				sed -i "s|^SNI_LOCAL_NAMES=.*|SNI_LOCAL_NAMES=${cur:+$cur,}$fd|" "$DNSGUARD_ENV"
+			else
+				printf 'SNI_LOCAL_NAMES=%s\n' "$fd" >> "$DNSGUARD_ENV"
+			fi
+			added_dg=1
+			ok "$fd: added to DNSGuard SNI_LOCAL_NAMES"
+		fi
+	done
+	shopt -u nullglob
+
+	if [[ $added_dg -eq 1 ]]; then
+		if systemctl restart dnsguard 2>/dev/null; then
+			ok "DNSGuard restarted with updated SNI_LOCAL_NAMES"
+		else
+			warn "updated SNI_LOCAL_NAMES in $DNSGUARD_ENV but could not restart dnsguard"
+		fi
+	fi
+}
+
 cmd_repair() {
 	need_root repair
 	hdr "Repairing file permissions"
@@ -2581,6 +2727,16 @@ cmd_repair() {
 		fi
 	else
 		ok "no leftover placeholder site"
+	fi
+	ensure_dnsguard_front
+	if [[ $DNSGUARD_CHANGED -eq 1 ]]; then
+		if caddy_validate >/dev/null 2>&1; then
+			clear_stage
+			systemctl restart caddy 2>/dev/null && ok "Caddy restarted behind DNSGuard" \
+				|| { warn "Caddy did not start:"; last_caddy_error | sed 's/^/       /'; }
+		else
+			rollback; warn "Caddy rejected the DNSGuard front-proxy change - files restored"
+		fi
 	fi
 	ensure_h3_off
 	if [[ $H3_CHANGED -eq 1 ]]; then
@@ -2836,20 +2992,26 @@ cmd_doctor() {
 	if [[ -n "$dfp" ]]; then
 		hdr "6a Front proxy"
 		ok "Caddy sits behind a front proxy - it hands traffic to 127.0.0.1:$dfp"
-		local ff fd
+		local ff fd dg_fix=0
 		shopt -s nullglob
 		for ff in "$SITES_DIR"/*.caddy; do
 			fd=$(basename "$ff" .caddy)
 			grep -q 'behind an Xray fallback' "$ff" && continue
 			if grep -qE '^\s*bind\s+' "$ff" && ! grep -qE '^\s*bind\s+127\.0\.0\.1' "$ff"; then
 				warn "$fd: bound to a public address - behind a front proxy it must be 127.0.0.1"
+				dg_fix=1
 			fi
 			if dnsguard_present; then
 				if dnsguard_covers "$fd"; then ok "$fd: DNSGuard hands it to Caddy"
-				else warn "$fd: DNSGuard does not hand it over - add it to SNI_LOCAL_NAMES in $DNSGUARD_ENV"; fi
+				else warn "$fd: DNSGuard does not hand it over - add it to SNI_LOCAL_NAMES in $DNSGUARD_ENV"; dg_fix=1; fi
 			fi
 		done
 		shopt -u nullglob
+		[[ $dg_fix -eq 1 ]] && dim "fix: $SELF_NAME repair"
+	elif dnsguard_present; then
+		hdr "6a Front proxy"
+		warn "DNSGuard is installed ($DNSGUARD_ENV) and owns :80/:443, but Caddy is still configured for direct :80/:443"
+		dim "fix: $SELF_NAME repair"
 	fi
 
 	hdr "6b Certificate renewal"
@@ -3630,14 +3792,17 @@ def parse_site(text):
     blocks = http_blocks = 0
     kinds = {}          # route path -> type the panel chose ("# route: /p (ws,inb)")
     roles = {}          # route path -> explicit "open" or "inb"
+    disabled_rts = set()
     labels = {}         # route path -> optional display name ("# route: /p (web,open) | Panel")
-    for m in re.finditer(r"^\s*# route: (\S+)(?: \((ws|web|h2c)(?:,(open|inb))?\))?(?:\s*\|\s*(.+?))?\s*$", text, re.M):
+    for m in re.finditer(r"^\s*# route: (\S+)(?: \((ws|web|h2c)(?:,(open|inb))?(?:,(off))?\))?(?:\s*\|\s*(.+?))?\s*$", text, re.M):
         if m.group(2):
             kinds[m.group(1)] = m.group(2)
         if m.group(3):
             roles[m.group(1)] = m.group(3)
         if m.group(4):
-            labels[m.group(1)] = m.group(4).strip()[:40]
+            disabled_rts.add(m.group(1))
+        if m.group(5):
+            labels[m.group(1)] = m.group(5).strip()[:40]
     extra = []          # site-level lines the form does not know
     cap = None          # stack depth while such a block is being copied
     in_extra = False    # between the "# extra lines" markers the panel wrote
@@ -3654,13 +3819,46 @@ def parse_site(text):
             return "respond:" + words[1]
         return None
 
-    def route(path, target):
+    def route(path, target, disabled=False):
         rl = roles.get(path)
         info["routes"].append({"path": path, "target": target,
                                "kind": "h2c" if target.startswith("h2c://")
                                else kinds.get(path, "web"),
                                "openable": True if rl == "open" else (False if rl == "inb" else None),
+                               "disabled": bool(disabled or path in disabled_rts),
                                "label": labels.get(path, "")})
+
+    # Parse disabled route blocks commented with "# off: " so they stay visible in the panel.
+    off_handle = None
+    off_depth = 0
+    for raw in text.splitlines():
+        s = raw.strip()
+        if not s.startswith("# off:"):
+            if off_handle is not None and not s.startswith("# route:"):
+                off_handle = None
+                off_depth = 0
+            continue
+        inner = s[6:].strip()
+        if not inner:
+            continue
+        iw = inner.split()
+        if off_handle is None:
+            if iw[0] == "handle" and len(iw) >= 3 and iw[1].startswith("/") and iw[-1] == "{":
+                off_handle = iw[1]
+                off_depth = 1
+            continue
+        if inner == "}":
+            off_depth -= 1
+            if off_depth <= 0:
+                off_handle = None
+                off_depth = 0
+            continue
+        if off_depth == 1:
+            t = body_target(iw)
+            if t is not None:
+                route(off_handle, t, disabled=True)
+        if iw[-1] == "{":
+            off_depth += 1
 
     for raw in text.splitlines():
         line = raw.strip()
@@ -4028,20 +4226,147 @@ def check_routes(info, ibs):
             continue
         r["inbound"] = {"id": ib["id"], "remark": ib["remark"], "sec": ib["sec"],
                         "net": ib["net"], "path": ib["path"]}
-        r["warn"] = route_problems(t, r["path"], info["insecure"], ib)
+        if not r.get("disabled"):
+            r["warn"] = route_problems(t, r["path"], info["insecure"], ib)
+
+
+def site_file_path(domain):
+    active = os.path.join(SITES_DIR, domain + ".caddy")
+    if os.path.isfile(active):
+        return active, False
+    off = os.path.join(SITES_DIR, domain + ".caddy.disabled")
+    if os.path.isfile(off):
+        return off, True
+    return "", False
+
+
+def reload_caddy_safe():
+    env = os.environ.copy()
+    try:
+        with open("/etc/smart-caddy-cloudflare.env") as fh:
+            for line in fh:
+                m = re.match(r"^\s*CF_API_TOKEN\s*=\s*(.+?)\s*$", line)
+                if m:
+                    env["CF_API_TOKEN"] = m.group(1).strip().strip('"').strip("'")
+    except OSError:
+        pass
+    v = subprocess.run(["caddy", "validate", "--config", "/etc/caddy/Caddyfile"],
+                       capture_output=True, text=True, timeout=20, env=env)
+    if v.returncode != 0:
+        return False, (v.stderr or v.stdout or "caddy validate failed").strip()[-800:]
+    r = subprocess.run(["systemctl", "reload", "caddy"], capture_output=True, text=True, timeout=20)
+    if r.returncode != 0:
+        return False, (r.stderr or r.stdout or "caddy reload failed").strip()[-800:]
+    return True, ""
+
+
+def toggle_route_in_text(text, rpath, enabled):
+    lines = text.splitlines(keepends=True)
+    meta_pat = re.compile(
+        r"^([ \t]*# route: )" + re.escape(rpath)
+        + r"(?: \((ws|web|h2c)(?:,(open|inb))?(?:,(off))?\))?(?:[ \t]*\|[ \t]*(.*?))?[ \t]*(\r?\n?)$"
+    )
+    h_pat = re.compile(r"^([ \t]*)handle[ \t]+" + re.escape(rpath) + r"[ \t]*\{\s*$")
+    off_h_pat = re.compile(r"^([ \t]*)# off:[ \t]*handle[ \t]+" + re.escape(rpath) + r"[ \t]*\{\s*$")
+
+    meta_idx = None
+    for i, ln in enumerate(lines):
+        if meta_pat.match(ln):
+            meta_idx = i
+            break
+
+    if not enabled:
+        h_idx = None
+        start = meta_idx + 1 if meta_idx is not None else 0
+        for i in range(start, len(lines)):
+            if h_pat.match(lines[i]):
+                h_idx = i
+                break
+            if meta_idx is not None and lines[i].strip() and not lines[i].strip().startswith("#"):
+                break
+        if h_idx is None:
+            if any(off_h_pat.match(ln) for ln in lines):
+                return text, True
+            return text, False
+        depth = 0
+        end_idx = h_idx
+        for i in range(h_idx, len(lines)):
+            s = lines[i].strip()
+            if s and not s.startswith("#"):
+                if s == "}":
+                    depth -= 1
+                elif s.split()[-1] == "{":
+                    depth += 1
+            end_idx = i
+            if depth <= 0:
+                break
+        indent = h_pat.match(lines[h_idx]).group(1)
+        for i in range(h_idx, end_idx + 1):
+            ln = lines[i]
+            body = ln[len(indent):] if ln.startswith(indent) else ln
+            lines[i] = indent + "# off: " + body
+        if meta_idx is not None:
+            m = meta_pat.match(lines[meta_idx])
+            kd = m.group(2) or "web"
+            rl = m.group(3) or "open"
+            lb = (m.group(5) or "").strip()
+            nl = m.group(6) or "\n"
+            lines[meta_idx] = f"{m.group(1)}{rpath} ({kd},{rl},off)" + (f" | {lb}" if lb else "") + nl
+        else:
+            lines.insert(h_idx, f"{indent}# route: {rpath} (web,open,off)\n")
+        return "".join(lines), True
+
+    # Enable: uncomment # off: lines and drop ,off from # route: metadata.
+    oh_idx = None
+    start = meta_idx + 1 if meta_idx is not None else 0
+    for i in range(start, len(lines)):
+        if off_h_pat.match(lines[i]):
+            oh_idx = i
+            break
+    if oh_idx is None:
+        if any(h_pat.match(ln) for ln in lines):
+            return text, True
+        return text, False
+    i = oh_idx
+    while i < len(lines):
+        m_off = re.match(r"^([ \t]*)# off: ?(.*)$", lines[i], re.S)
+        if not m_off:
+            break
+        lines[i] = m_off.group(1) + m_off.group(2)
+        i += 1
+    if meta_idx is not None:
+        m = meta_pat.match(lines[meta_idx])
+        kd = m.group(2) or "web"
+        rl = m.group(3) or "open"
+        lb = (m.group(5) or "").strip()
+        nl = m.group(6) or "\n"
+        lines[meta_idx] = f"{m.group(1)}{rpath} ({kd},{rl})" + (f" | {lb}" if lb else "") + nl
+    return "".join(lines), True
 
 
 def read_sites():
     sites = []
     try:
-        names = sorted(n for n in os.listdir(SITES_DIR) if n.endswith(".caddy"))
+        raw_names = sorted(os.listdir(SITES_DIR))
     except OSError:
         return sites
+    entries = []
+    seen = set()
+    for n in raw_names:
+        if n.endswith(".caddy"):
+            d = n[:-6]
+            seen.add(d)
+            entries.append((d, n, False))
+    for n in raw_names:
+        if n.endswith(".caddy.disabled"):
+            d = n[:-15]
+            if d not in seen:
+                entries.append((d, n, True))
+    entries.sort(key=lambda x: x[0])
     routed = sni_routes()
     ibs = xui_inbound_ports()
 
-    for name in names:
-        domain = name[:-6]
+    for domain, name, is_disabled in entries:
         try:
             with open(os.path.join(SITES_DIR, name)) as fh:
                 text = fh.read()
@@ -4076,6 +4401,7 @@ def read_sites():
 
         info.update({
             "domain": domain,
+            "disabled": is_disabled,
             "cert": cert,
             "expires": expires,
             "cert_file": cert_file,
@@ -4138,8 +4464,11 @@ def caddyfile_blocks():
 
 
 def site_config(domain):
+    fpath, _ = site_file_path(domain)
+    if not fpath:
+        return None
     try:
-        with open(os.path.join(SITES_DIR, domain + ".caddy")) as fh:
+        with open(fpath) as fh:
             return fh.read()
     except OSError:
         return None
@@ -4593,6 +4922,17 @@ class Handler(BaseHTTPRequestHandler):
         for a in aliases:
             args += ["--alias", a]
 
+        prev_off_routes = []
+        prev_site_off = False
+        if replace:
+            prev_path, prev_site_off = site_file_path(domain)
+            if prev_path:
+                try:
+                    prev_text = open(prev_path, encoding="utf-8").read()
+                    prev_off_routes = [r["path"] for r in parse_site(prev_text)["routes"] if r.get("disabled")]
+                except OSError:
+                    pass
+
         tmps = []
         try:
             for flag, txt in (("--extra-file", extra), ("--blocks-file", blocks)):
@@ -4602,7 +4942,29 @@ class Handler(BaseHTTPRequestHandler):
                     with os.fdopen(fd, "w") as fh:
                         fh.write(txt + "\n")
                     args += [flag, tmp]
-            return self.send_json(self.cli(args, timeout=240))
+            res = self.cli(args, timeout=240)
+            if res.get("ok") and (prev_off_routes or prev_site_off):
+                active = os.path.join(SITES_DIR, domain + ".caddy")
+                if os.path.isfile(active):
+                    changed = False
+                    if prev_off_routes:
+                        txt = open(active, encoding="utf-8").read()
+                        for rp in prev_off_routes:
+                            new_txt, found = toggle_route_in_text(txt, rp, False)
+                            if found and new_txt != txt:
+                                txt = new_txt
+                                changed = True
+                        if changed:
+                            tmp = active + ".tog.tmp"
+                            with open(tmp, "w", encoding="utf-8") as fh:
+                                fh.write(txt)
+                            os.replace(tmp, active)
+                    if prev_site_off:
+                        os.replace(active, os.path.join(SITES_DIR, domain + ".caddy.disabled"))
+                        changed = True
+                    if changed:
+                        reload_caddy_safe()
+            return self.send_json(res)
         finally:
             for tmp in tmps:
                 os.unlink(tmp)
@@ -4665,8 +5027,8 @@ class Handler(BaseHTTPRequestHandler):
             rlabel = re.sub(r"[\x00-\x1f\x7f|]", "", str(data.get("label", ""))).strip()[:40]
             if not RE_DOMAIN.match(domain) or (rpath and not RE_ROUTE.match(rpath)):
                 return self.send_json({"ok": False, "out": "invalid domain or path"}, 400)
-            fpath = os.path.join(SITES_DIR, domain + ".caddy")
-            if not os.path.isfile(fpath):
+            fpath, _ = site_file_path(domain)
+            if not fpath:
                 return self.send_json({"ok": False, "out": "site not found"}, 404)
             text = open(fpath, encoding="utf-8").read()
             if not rpath:
@@ -4685,12 +5047,13 @@ class Handler(BaseHTTPRequestHandler):
                         if not n:
                             return self.send_json({"ok": False, "out": "site block not found"}, 404)
             else:
-                pat = re.compile(r"^([ \t]*# route: )" + re.escape(rpath) + r"(?: \((ws|web|h2c)(?:,(open|inb))?\))?(?:[ \t]*\|[ \t]*(.*?))?[ \t]*$", re.M)
+                pat = re.compile(r"^([ \t]*# route: )" + re.escape(rpath) + r"(?: \((ws|web|h2c)(?:,(open|inb))?(?:,(off))?\))?(?:[ \t]*\|[ \t]*(.*?))?[ \t]*$", re.M)
                 def _rep(m):
                     kd = m.group(2) or "web"
                     rl = ("open" if openable else "inb") if has_open else (m.group(3) or "open")
-                    lb = rlabel if has_label else (m.group(4) or "").strip()
-                    return f"{m.group(1)}{rpath} ({kd},{rl})" + (f" | {lb}" if lb else "")
+                    off = ",off" if m.group(4) else ""
+                    lb = rlabel if has_label else (m.group(5) or "").strip()
+                    return f"{m.group(1)}{rpath} ({kd},{rl}{off})" + (f" | {lb}" if lb else "")
                 new_text, n = pat.subn(_rep, text, count=1)
                 if not n:
                     rl = "open" if openable else "inb"
@@ -4705,10 +5068,63 @@ class Handler(BaseHTTPRequestHandler):
             os.replace(tmp, fpath)
             return self.send_json({"ok": True})
 
+        if path == "/api/site-toggle":
+            domain = str(data.get("domain", "")).strip().lower()
+            enabled = bool(data.get("enabled"))
+            if not RE_DOMAIN.match(domain):
+                return self.send_json({"ok": False, "out": "invalid domain"}, 400)
+            req_host = (self.headers.get("Host") or "").split(":")[0].strip().lower()
+            if not enabled and req_host and domain == req_host:
+                return self.send_json({"ok": False, "out": "cannot disable the panel domain itself"}, 400)
+            active = os.path.join(SITES_DIR, domain + ".caddy")
+            off = os.path.join(SITES_DIR, domain + ".caddy.disabled")
+            src, dst = (off, active) if enabled else (active, off)
+            if not os.path.isfile(src):
+                if os.path.isfile(dst):
+                    return self.send_json({"ok": True, "disabled": not enabled})
+                return self.send_json({"ok": False, "out": "site not found"}, 404)
+            os.replace(src, dst)
+            ok, err = reload_caddy_safe()
+            if not ok:
+                os.replace(dst, src)
+                return self.send_json({"ok": False, "out": err}, 500)
+            return self.send_json({"ok": True, "disabled": not enabled})
+
+        if path == "/api/route-toggle":
+            domain = str(data.get("domain", "")).strip().lower()
+            rpath = str(data.get("path", "")).strip()
+            enabled = bool(data.get("enabled"))
+            if not RE_DOMAIN.match(domain) or not rpath or not RE_ROUTE.match(rpath):
+                return self.send_json({"ok": False, "out": "invalid domain or path"}, 400)
+            fpath, site_off = site_file_path(domain)
+            if not fpath:
+                return self.send_json({"ok": False, "out": "site not found"}, 404)
+            old_text = open(fpath, encoding="utf-8").read()
+            new_text, found = toggle_route_in_text(old_text, rpath, enabled)
+            if not found:
+                return self.send_json({"ok": False, "out": "route not found"}, 404)
+            if new_text != old_text:
+                tmp = fpath + ".tog.tmp"
+                with open(tmp, "w", encoding="utf-8") as fh:
+                    fh.write(new_text)
+                os.replace(tmp, fpath)
+                if not site_off:
+                    ok, err = reload_caddy_safe()
+                    if not ok:
+                        with open(tmp, "w", encoding="utf-8") as fh:
+                            fh.write(old_text)
+                        os.replace(tmp, fpath)
+                        return self.send_json({"ok": False, "out": err}, 500)
+            return self.send_json({"ok": True, "disabled": not enabled})
+
         if path == "/api/del":
             domain = str(data.get("domain", "")).strip().lower()
             if not RE_DOMAIN.match(domain):
                 return self.send_json({"ok": False, "out": "invalid domain"}, 400)
+            off = os.path.join(SITES_DIR, domain + ".caddy.disabled")
+            if not os.path.isfile(os.path.join(SITES_DIR, domain + ".caddy")) and os.path.isfile(off):
+                os.unlink(off)
+                return self.send_json({"ok": True, "out": f"removed disabled site {domain}"})
             args = ["del", domain, "--yes",
                     "--purge-cert" if data.get("purge_cert") else "--keep-cert"]
             return self.send_json(self.cli(args))
@@ -5546,6 +5962,16 @@ input[type=text].rt-lbl:focus{border-color:var(--acc);box-shadow:none}
 .rt-chk:hover{color:var(--ink);border-color:var(--stroke-2)}
 .rt-chk:has(input:checked){color:var(--ink);background:color-mix(in srgb,var(--acc) 14%,var(--glass-2));border-color:color-mix(in srgb,var(--acc) 55%,transparent)}
 .rt-chk input{width:13px;height:13px;margin:0;accent-color:var(--acc);cursor:pointer;flex:none}
+.rt-tog{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border:1px solid color-mix(in srgb,var(--bad) 45%,transparent);border-radius:8px;background:color-mix(in srgb,var(--bad) 12%,var(--glass-2));color:var(--bad);font-size:11.5px;font-weight:500;cursor:pointer;user-select:none;transition:background .15s,border-color .15s,color .15s}
+.rt-tog:hover{border-color:color-mix(in srgb,var(--bad) 70%,transparent)}
+.rt-tog.on{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 45%,transparent);background:color-mix(in srgb,var(--ok) 12%,var(--glass-2))}
+.rt-tog.on:hover{border-color:color-mix(in srgb,var(--ok) 70%,transparent)}
+.rt.is-off .rt-main{opacity:.45}
+.sd-it.is-off{opacity:.68;background:color-mix(in srgb,var(--bad) 9%,transparent);box-shadow:inset 3px 0 0 var(--bad)}
+.sd-it.is-off .c-dom b,.sd-it.is-off .c-dom small,.sd-it.is-off .c-be,.sd-it.is-off .c-cert{opacity:.65}
+.sd-h.is-off{border-color:color-mix(in srgb,var(--bad) 50%,transparent);background:color-mix(in srgb,var(--bad) 8%,var(--glass))}
+.sd-h.is-off .sd-flow{opacity:.5}
+.sd-rt.is-off{opacity:.55;color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,transparent);background:color-mix(in srgb,var(--bad) 10%,var(--glass-2))}
 .path-open-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
 .path-open-row input[type=text].rt-lbl[hidden]{display:none}
 .c-cert{color:var(--mut);font-size:12.5px}
@@ -6284,7 +6710,7 @@ en: {
   as_t:'What a browser gets', as_kind:'Kind', as_domain:'Domain', as_target:'Backend', as_path:'Path', as_routes:'Routes', as_cert:'Certificate',
   as_type:'Type', as_ib:'Inbound', as_brw:'A browser that opens this address gets {0}',
   as_brw_none:'Type a domain and a backend to see what a browser gets', as_plain:'none, plain HTTP', as_xray:'held by Xray', as_web:'normal site',
-  sd_search:'Search', sd_all:'All', sd_warn:'Warnings', sd_cdn:'CDN', sd_panel:'Panels', sd_none:'No site matches',
+  sd_search:'Search', sd_all:'All', sd_warn:'Warnings', sd_cdn:'CDN', sd_panel:'Panels', sd_off:'Disabled', sd_none:'No site matches',
   sd_pick:'Pick a site on the list to see it and edit it here', sd_routes:'{0} routes', sd_route1:'1 route', sd_rw:'a route does not fit its inbound',
   howto_t:'How to fill this in',
   howto_web:'<ol><li><b>Domain</b>: the address visitors open, e.g. <code>app.example.com</code>. Its A record points at this server.</li><li><b>Main backend</b>: the app\'s port on this server, e.g. <code>8088</code> - or a folder (<code>/var/www/site</code>), another site (<code>example.com</code>) or <code>redirect:https://x.com</code>.</li><li><b>Routes</b> only when one path has to go somewhere else, e.g. <code>/dns-query/</code> → <code>8000</code>.</li><li>Save. Caddy gets the certificate by itself.</li></ol>',
@@ -6292,6 +6718,7 @@ en: {
   howto_inbound:'<ol><li><b>In x-ui</b>: an inbound with transport <b>WebSocket</b>, <b>HTTPUpgrade</b>, <b>XHTTP</b> or <b>gRPC</b>; Listen IP <code>127.0.0.1</code>; Security <code>none</code> (Caddy does TLS); a long random path, e.g. <code>/k8Jq2xVt</code> (gRPC: a service name).</li><li><b>Domain</b>: the name clients connect to. In Cloudflare its cloud is orange (grey until the certificate is issued).</li><li><b>Main backend</b>: what an ordinary visitor sees, e.g. <code>redirect:https://github.com</code> or a website port.</li><li><b>Route</b>: path = the inbound\'s path, tick the inbound\'s transport, backend = the inbound\'s port. The <code>*</code> is added for you.</li><li>In the x-ui share link: address = the domain (or a clean Cloudflare IP), port <code>443</code>, TLS on, SNI and Host = the domain.</li></ol>',
   rk_web:'Web / Sub', rk_ws:'WebSocket / HTTPUpgrade', rk_h2c:'XHTTP / gRPC',
   rr_open:'Openable', rr_inb:'Inbound', rr_name:'Name (optional)',
+  tag_off:'Disabled', act_disable:'Disable', act_enable:'Enable', rt_on:'Enabled', rt_off:'Disabled', toast_disabled:'Disabled', toast_enabled:'Enabled',
   rh_web:'A website, an API or the x-ui subscription: path e.g. <code>/sub/</code>, backend = its port, e.g. <code>2096</code>.',
   rh_ws:'Path = the inbound\'s path in x-ui (e.g. <code>/gaming</code>), backend = the inbound\'s port.',
   rh_h2c:'XHTTP: the inbound\'s path. gRPC: <code>/</code> + the service name. Backend = the inbound\'s port; Caddy streams it unbuffered.',
@@ -6515,7 +6942,7 @@ fa: {
   as_t:'مرورگر چه می‌بیند', as_kind:'نوع', as_domain:'دامنه', as_target:'مقصد', as_path:'مسیر', as_routes:'مسیرها', as_cert:'گواهی',
   as_type:'حالت', as_ib:'اینباند', as_brw:'مرورگری که این آدرس را باز کند این را می‌بیند: {0}',
   as_brw_none:'دامنه و مقصد را بنویس تا ببینی مرورگر چه می‌بیند', as_plain:'ندارد، HTTP ساده', as_xray:'دست Xray', as_web:'سایت معمولی',
-  sd_search:'جست‌وجو', sd_all:'همه', sd_warn:'هشدار', sd_cdn:'CDN', sd_panel:'پنل', sd_none:'سایتی پیدا نشد',
+  sd_search:'جست‌وجو', sd_all:'همه', sd_warn:'هشدار', sd_cdn:'CDN', sd_panel:'پنل', sd_off:'غیرفعال', sd_none:'سایتی پیدا نشد',
   sd_pick:'یک سایت را از لیست انتخاب کن تا همین‌جا ببینی و ویرایشش کنی', sd_routes:'{0} مسیر', sd_route1:'1 مسیر', sd_rw:'یک مسیر به اینباندش نمی‌خورد',
   howto_t:'راهنمای پر کردن فرم',
   howto_web:'<ol><li><b>دامنه</b>: آدرسی که کاربر باز می‌کند، مثلاً <code>app.example.com</code>. رکورد A آن باید به IP همین سرور اشاره کند.</li><li><b>مقصد اصلی</b>: پورت برنامه روی همین سرور، مثلاً <code>8088</code>؛ یا یک پوشه (<code>/var/www/site</code>)، یک سایت دیگر (<code>example.com</code>) یا <code>redirect:https://x.com</code>.</li><li><b>مسیرها</b> فقط وقتی لازم است که یک مسیر باید جای دیگری برود، مثلاً <code>/dns-query/</code> ← <code>8000</code>.</li><li>ذخیره کنید. گواهی را Caddy خودش می‌گیرد.</li></ol>',
@@ -6523,6 +6950,7 @@ fa: {
   howto_inbound:'<ol><li><b>در x-ui</b>: یک اینباند با transport <b>WebSocket</b>، <b>HTTPUpgrade</b>، <b>XHTTP</b> یا <b>gRPC</b> بسازید؛ Listen IP <code>127.0.0.1</code>؛ Security <code>none</code> (TLS را Caddy انجام می‌دهد)؛ یک path طولانی و تصادفی مثل <code>/k8Jq2xVt</code> (در gRPC: یک service name).</li><li><b>دامنه</b>: اسمی که کلاینت به آن وصل می‌شود. در Cloudflare ابرش نارنجی باشد (تا صدور گواهی خاکستری).</li><li><b>مقصد اصلی</b>: چیزی که بازدیدکنندهٔ معمولی می‌بیند، مثلاً <code>redirect:https://github.com</code> یا پورت یک سایت.</li><li><b>مسیر</b>: مسیر = path اینباند، تیک نوع transport اینباند را بزنید، مقصد = پورت اینباند. علامت <code>*</code> خودکار اضافه می‌شود.</li><li>در لینک اشتراک x-ui: address = دامنه (یا یک IP تمیز Cloudflare)، پورت <code>443</code>، TLS روشن، SNI و Host = دامنه.</li></ol>',
   rk_web:'وب / ساب', rk_ws:'WebSocket / HTTPUpgrade', rk_h2c:'XHTTP / gRPC',
   rr_open:'قابل باز شدن', rr_inb:'اینباند', rr_name:'نام (اختیاری)',
+  tag_off:'غیرفعال', act_disable:'غیرفعال کردن', act_enable:'فعال کردن', rt_on:'فعال', rt_off:'غیرفعال', toast_disabled:'غیرفعال شد', toast_enabled:'فعال شد',
   rh_web:'سایت، API یا ساب x-ui: مسیر مثلاً <code>/sub/</code>، مقصد = پورت آن، مثلاً <code>2096</code>.',
   rh_ws:'مسیر = path اینباند در x-ui (مثلاً <code>/gaming</code>)، مقصد = پورت اینباند.',
   rh_h2c:'XHTTP: همان path اینباند. gRPC: <code>/</code> + service name. مقصد = پورت اینباند؛ Caddy بدون بافر استریم می‌کند.',
@@ -6883,6 +7311,8 @@ function render(d){
     }
     notes += '<label class="rt-chk" data-rdom="' + esc(s.domain) + '" data-rpath=""><input type="checkbox"'
            + (siteOpen ? ' checked' : '') + '><span>' + esc(t('rr_open')) + '</span></label>';
+    notes += '<button type="button" class="rt-tog' + (s.disabled ? '' : ' on') + '" data-stog="' + esc(s.domain)
+           + '" data-en="' + (s.disabled ? '1' : '0') + '">' + esc(t(s.disabled ? 'rt_off' : 'rt_on')) + '</button>';
     if (s.paths.length){
       notes += '<input type="text" class="rt-lbl" maxlength="40" data-rdom="' + esc(s.domain) + '" data-rpath="" value="'
              + esc((s.path_label || '').trim()) + '" placeholder="' + esc(t('rr_name')) + '">';
@@ -6912,17 +7342,20 @@ function render(d){
     for (const r of s.routes){
       const rh = routeHref(scheme, s.domain, r.path);
       const op = routeOpenable(r);
+      const rOff = !!r.disabled;
       const rlbl = (r.label || '').trim();
-      const pathHtml = op
+      const pathHtml = (op && !rOff && !s.disabled)
         ? '<a class="sd-rt-a" href="' + esc(rh) + '" target="_blank" rel="noopener" title="' + esc(rh) + '"><code>' + esc(r.path) + '</code>' + EXT_IC + '</a>'
         : '<code>' + esc(r.path) + '</code>';
       const lblInp = '<input type="text" class="rt-lbl" maxlength="40" data-rdom="' + esc(s.domain) + '" data-rpath="' + esc(r.path)
                    + '" value="' + esc(rlbl) + '" placeholder="' + esc(t('rr_name')) + '">';
       const chk = '<label class="rt-chk" data-rdom="' + esc(s.domain) + '" data-rpath="' + esc(r.path) + '">'
                 + '<input type="checkbox"' + (op ? ' checked' : '') + '><span>' + esc(t('rr_open')) + '</span></label>';
-      backend += '<div class="rt"><span class="rt-main ltr">' + pathHtml + ' → <code>' + esc(r.target) + '</code>'
+      const tog = '<button type="button" class="rt-tog' + (rOff ? '' : ' on') + '" data-rtog="' + esc(s.domain) + '" data-rpath="' + esc(r.path)
+                + '" data-en="' + (rOff ? '1' : '0') + '">' + esc(t(rOff ? 'rt_off' : 'rt_on')) + '</button>';
+      backend += '<div class="rt' + (rOff ? ' is-off' : '') + '"><span class="rt-main ltr">' + pathHtml + ' → <code>' + esc(r.target) + '</code>'
               +  (/^h2c:\/\//.test(r.target) ? ' <span class="tag cdn">XHTTP / gRPC</span>' : '') + '</span>'
-              +  '<span class="rt-ctl">' + lblInp + chk + '</span></div>';
+              +  '<span class="rt-ctl">' + lblInp + chk + tog + '</span></div>';
       // the x-ui inbound on that port and what does not fit between the two
       if (r.inbound){
         const ib = r.inbound;
@@ -6938,10 +7371,10 @@ function render(d){
     // one status dot: red = certificate under 7 days, yellow = something to look at
     const days = s.expires ? Math.floor((Date.parse(s.expires) - Date.now()) / 864e5) : NaN;
     const rw = s.routes.some(r => (r.warn || []).length);
-    let st = 'ok';
-    if (s.cert === 'pending' || s.cert === 'internal' || s.cert === 'certbot' || days < 21 || rw || !s.form_ok
-        || (s.sni && !s.sni_fallback)) st = 'warn';
-    if (days < 7) st = 'bad';
+    let st = s.disabled ? 'bad' : 'ok';
+    if (!s.disabled && (s.cert === 'pending' || s.cert === 'internal' || s.cert === 'certbot' || days < 21 || rw || !s.form_ok
+        || (s.sni && !s.sni_fallback))) st = 'warn';
+    if (!s.disabled && days < 7) st = 'bad';
     const meta = [];
     if (s.name) meta.push(esc(s.name));
     if (!isNaN(days)) meta.push(bd(t('days_left', days)));
@@ -6976,8 +7409,9 @@ function render(d){
       const stg = shortTgt(r.target);
       const hasW = (r.warn || []).length > 0;
       const op = routeOpenable(r);
+      const rOff = !!r.disabled;
       const rlbl = (r.label || '').trim();
-      if (op){
+      if (op && !rOff && !s.disabled){
         if (rlbl){
           openLinks.push('<a class="sd-rt named' + (hasW ? ' warn' : '') + '" href="' + esc(rh) + '" target="_blank" rel="noopener" title="'
             + esc(rh + ' → ' + r.target) + '"><span>' + esc(rlbl) + '</span>' + EXT_IC + '</a>');
@@ -6987,13 +7421,15 @@ function render(d){
             + (stg ? '<em>' + esc(stg) + '</em>' : '') + EXT_IC + '</a>');
         }
       } else {
+        const offCls = rOff ? ' is-off' : '';
+        const offTag = rOff ? '<em>' + esc(t('rt_off')) + '</em>' : '';
         if (rlbl){
-          inbLinks.push('<span class="sd-rt inb named' + (hasW ? ' warn' : '') + '" title="'
-            + esc(r.path + ' → ' + r.target) + '"><span>' + esc(rlbl) + '</span></span>');
+          inbLinks.push('<span class="sd-rt inb named' + (hasW ? ' warn' : '') + offCls + '" title="'
+            + esc(r.path + ' → ' + r.target) + '"><span>' + esc(rlbl) + '</span>' + offTag + '</span>');
         } else {
-          inbLinks.push('<span class="sd-rt inb ltr' + (hasW ? ' warn' : '') + '" title="'
+          inbLinks.push('<span class="sd-rt inb ltr' + (hasW ? ' warn' : '') + offCls + '" title="'
             + esc(r.path + ' → ' + r.target) + '"><span>' + esc(disp) + '</span>'
-            + (stg ? '<em>' + esc(stg) + '</em>' : '') + '</span>');
+            + (rOff ? offTag : (stg ? '<em>' + esc(stg) + '</em>' : '')) + '</span>');
         }
       }
     }
@@ -7007,19 +7443,23 @@ function render(d){
     // CDN sites tick it for their streaming routes; only a site whose own target is a
     // backend (not a redirect / folder) is an actual panel.
     const panel = !!(s.insecure || s.nobuffer) && !/^(redirect:|\/)/.test(s.target || '');
-    const tg = (cdn ? '<span class="tag cdn">CDN</span>' : '') + (panel ? '<span class="tag">' + esc(t('sd_panel')) + '</span>' : '')
+    const tg = (s.disabled ? '<span class="tag bad">' + esc(t('tag_off')) + '</span>' : '')
+             + (cdn ? '<span class="tag cdn">CDN</span>' : '') + (panel ? '<span class="tag">' + esc(t('sd_panel')) + '</span>' : '')
              + (!s.form_ok ? '<span class="tag warn">' + esc(t('tag_custom')) + '</span>' : '')
              + (cfBad && s.cert_via === 'cloudflare' ? '<span class="tag bad">' + esc(t('cf_tag_bad')) + '</span>' : '');
+    if (s.disabled) notes = '<span class="tag bad">' + esc(t('tag_off')) + '</span>' + notes;
     if (cfBad && s.cert_via === 'cloudflare'){
       if (st === 'ok') st = 'warn';
       notes += '<span class="tag bad">' + esc(t('cf_tag_bad')) + '</span>';
     }
-    ROWS.push({s, i, st, url, siteOpen, notes, backend, meta: meta.join(' · '), be, cert, tg,
+    ROWS.push({s, i, st, url, siteOpen: siteOpen && !s.disabled, notes, backend, meta: meta.join(' · '), be, cert, tg,
       ccls: days < 7 ? 'bad' : days < 21 ? 'warn' : '',
-      warn: st !== 'ok',
+      warn: !s.disabled && (st === 'warn' || st === 'bad'),
+      off: !!s.disabled,
       cdn: !!s.sni || s.routes.some(r => r.kind === 'ws' || r.kind === 'h2c' || /^h2c:\/\//.test(r.target)),
       panel,
       acts: (s.sni && sniIb.id ? '<button class="link" data-off="' + sniIb.id + '" data-port="' + esc(s.sni.split(':').pop()) + '">' + esc(t('rl_take')) + '</button>' : '')
+          + '<button class="link' + (s.disabled ? ' go' : '') + '" data-stog="' + esc(s.domain) + '" data-en="' + (s.disabled ? '1' : '0') + '">' + esc(t(s.disabled ? 'act_enable' : 'act_disable')) + '</button>'
           + '<button class="link go" data-raw="' + esc(s.domain) + '">' + esc(t('config')) + '</button>'
           + '<button class="link" data-del="' + esc(s.domain) + '">' + esc(t('remove')) + '</button>'});
   });
@@ -7053,9 +7493,9 @@ function sdRender(dh){
   $('#sd-th').innerHTML = '<span></span><span>' + esc(t('th_domain')) + '</span><span>' + esc(t('th_backend')) + '</span><span>'
     + esc(t('as_cert')) + '</span><span>' + esc(t('th_notes')) + '</span><span></span>';
   const c = {all: ROWS.length};
-  for (const k of ['warn', 'cdn', 'panel']) c[k] = ROWS.filter(r => r[k]).length;
+  for (const k of ['warn', 'cdn', 'panel', 'off']) c[k] = ROWS.filter(r => r[k]).length;
   if (FILT !== 'all' && !c[FILT]) FILT = 'all';
-  $('#sd-chips').innerHTML = ['all', 'warn', 'cdn', 'panel'].filter(k => k === 'all' || c[k]).map(k =>
+  $('#sd-chips').innerHTML = ['all', 'warn', 'cdn', 'panel', 'off'].filter(k => k === 'all' || c[k]).map(k =>
     '<button type="button" data-f="' + k + '"' + (FILT === k ? ' class="on"' : '') + '>' + esc(t('sd_' + k)) + '<i>' + c[k] + '</i></button>').join('');
   document.querySelectorAll('#sd-chips [data-f]').forEach(b => b.onclick = () => {
     FILT = b.dataset.f;
@@ -7065,11 +7505,11 @@ function sdRender(dh){
   const chev = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
   const extIc = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5h5v5"/><path d="M10 14L19 5"/><path d="M19 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h4"/></svg>';
   $('#sd-items').innerHTML = ROWS.map(r =>
-    '<div class="sd-it" role="button" tabindex="0" data-sel="' + r.i + '"><span class="sdot ' + r.st + '"></span>'
-    + '<span class="c-dom"><span class="dom-row"><b>' + esc(r.s.domain) + '</b>'
+    '<div class="sd-it' + (r.off ? ' is-off' : '') + '" role="button" tabindex="0" data-sel="' + r.i + '"><span class="sdot ' + r.st + '"></span>'
+    + '<span class="c-dom"><span class="dom-row"><b>' + esc(r.s.name || r.s.domain) + '</b>'
     + (r.siteOpen ? '<a class="sd-open" href="' + esc(r.url) + '" target="_blank" rel="noopener" title="' + esc(r.url) + '" aria-label="' + esc(r.url) + '">' + extIc + '</a>' : '')
     + '</span>'
-    + (r.s.name ? '<small>' + esc(r.s.name) + '</small>' : '') + '</span>'
+    + (r.s.name ? '<small class="ltr">' + esc(r.s.domain) + '</small>' : '') + '</span>'
     + '<span class="c-be">' + r.be + '</span><span class="c-cert ' + r.ccls + '">' + r.cert + '</span>'
     + '<span class="c-tags">' + r.tg + '</span>' + chev + '</div>').join('')
     + '<div class="sd-none" id="sd-none" hidden>' + esc(t('sd_none')) + '</div>';
@@ -7107,9 +7547,11 @@ function sdPaint(){
       : '<span class="ltr">' + esc(r.s.domain) + '</span>') + '</div></div>'
     + '<span class="grow"></span><div class="acts">' + r.acts
     + '<button type="button" class="link" id="sd-close">' + esc(t('close')) + '</button></div>';
-  $('#sd-head').innerHTML = '<div class="sd-h glass"><div class="sd-tags">' + r.notes + '</div><div class="sd-flow">' + r.backend + '</div></div>';
+  $('#sd-head').innerHTML = '<div class="sd-h glass' + (r.off ? ' is-off' : '') + '"><div class="sd-tags">' + r.notes + '</div><div class="sd-flow">' + r.backend + '</div></div>';
   for (const h of [$('#sd-dbar'), $('#sd-head')]){
     h.querySelectorAll('[data-del]').forEach(b => b.onclick = () => remove(b.dataset.del));
+    h.querySelectorAll('[data-stog]').forEach(b => b.onclick = () => toggleSite(b.dataset.stog, b.dataset.en === '1'));
+    h.querySelectorAll('[data-rtog]').forEach(b => b.onclick = () => toggleRoute(b.dataset.rtog, b.dataset.rpath, b.dataset.en === '1'));
     h.querySelectorAll('[data-off]').forEach(b => b.onclick = () => off443(b.dataset.off, b.dataset.port));
     h.querySelectorAll('[data-raw]').forEach(b => b.onclick = () => openRaw(b.dataset.raw));
     h.querySelectorAll('[data-cert]').forEach(b => b.onclick = () => toCaddy(b.dataset.cert));
@@ -7133,6 +7575,26 @@ function sdPaint(){
     });
   }
   $('#sd-close').onclick = sdClose;
+}
+async function toggleSite(domain, enabled){
+  if (busy) return;
+  busy = true;
+  try {
+    const r = await api('api/site-toggle', {domain, enabled});
+    if (!r.ok){ toast(r.out || t('toast_failed'), true); return; }
+    toast(t(enabled ? 'toast_enabled' : 'toast_disabled'));
+    await load();
+  } finally { busy = false; }
+}
+async function toggleRoute(domain, rpath, enabled){
+  if (busy) return;
+  busy = true;
+  try {
+    const r = await api('api/route-toggle', {domain, path: rpath, enabled});
+    if (!r.ok){ toast(r.out || t('toast_failed'), true); return; }
+    toast(t(enabled ? 'toast_enabled' : 'toast_disabled'));
+    await load();
+  } finally { busy = false; }
 }
 async function setRouteRole(domain, rpath, openable, label){
   if (busy) return;
