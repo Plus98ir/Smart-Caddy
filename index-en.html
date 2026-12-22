@@ -431,6 +431,8 @@ en:{
       ["Behind Xray or DNSGuard","When another program already owns :443, Caddy runs behind it on loopback with PROXY protocol, and the fallback row for x-ui is printed for you."],
       ["Configs behind Cloudflare","A secret path to an XHTTP or gRPC inbound (h2c) or to WebSocket / HTTPUpgrade, so the orange cloud hides your server's IP. The panel walks you through x-ui, Smart-Caddy and Cloudflare."]]],
     ["panel","A panel that explains itself","English and Persian, every field described",[
+      ["Enable or disable sites and paths","Pause any domain or individual route with one click — without deleting its config. Disabled items show a clear red Disabled badge and filter, and stay off across edits.","1.8.2"],
+      ["Openable links and custom route names","Mark which sites or paths are browser-openable, give any route a clean display name (hover for the full path), and scan named sites at a glance with the name bold on top.","1.8.1"],
       ["A panel you can read at a glance","Light and dark theme, one table of sites with search and filters, editing in a side drawer, adding a site in three steps with a preview of what a browser gets.","1.8.0"],
       ["Routes checked against x-ui","A route that goes to an x-ui inbound shows which inbound it is and warns when the two cannot connect: TLS on one side only, a path that does not match, Reality behind Caddy.","1.7.3"],
       ["Filled in from x-ui","Panel port, base path and subscription are read from x-ui itself, nothing to type."],
@@ -442,7 +444,7 @@ en:{
       ["xui fix","Puts the x-ui panel and subscription on 127.0.0.1, clears certificate fields Caddy does not need and sets the Sub URI. A backup is made first."],
       ["The real visitor IP, even behind Cloudflare","Only Cloudflare's own addresses are trusted for CF-Connecting-IP, so x-ui, Xray's gRPC and every app behind Caddy log the visitor and nobody can fake it."],
       ["HTTP/3 where it can work","When another program holds UDP 443 (Hysteria, for example), Caddy keeps to HTTP/1.1 and HTTP/2 there instead of failing after a reboot."],
-      ["repair and fixbind","Fix file permissions, add a missing bind to a site block, and reload."]]]
+      ["repair and fixbind","Fix file permissions, add a missing bind to a site block, move Caddy behind DNSGuard if it was installed afterwards, and reload."]]]
   ],
 
   mH:"One port 443, shared by name",
@@ -583,6 +585,8 @@ fa:{
       ["پشت Xray یا DNSGuard","وقتی برنامهٔ دیگری پورت 443 را دارد، Caddy پشت آن روی loopback با PROXY protocol کار می‌کند و ردیف fallback برای x-ui برایت چاپ می‌شود."],
       ["کانفیگ‌های پشت Cloudflare","یک مسیر مخفی به اینباند XHTTP یا gRPC (h2c) یا WebSocket / HTTPUpgrade، تا ابر نارنجی IP سرورت را پنهان کند. پنل قدم‌به‌قدم x-ui، Smart-Caddy و Cloudflare را توضیح می‌دهد."]]],
     ["panel","پنلی که خودش توضیح می‌دهد","فارسی و انگلیسی، با توضیح هر فیلد",[
+      ["فعال و غیرفعال کردن سایت‌ها و مسیرها","هر دامنه یا مسیر را با یک کلیک موقتاً غیرفعال کن — بدون اینکه تنظیماتش پاک شود. موارد غیرفعال با نشانگر قرمز «غیرفعال» و فیلتر جداگانه نمایش داده می‌شوند و بعد از ذخیره فرم هم خاموش می‌مانند.","1.8.2"],
+      ["لینک‌های قابل باز شدن و نام‌گذاری مسیرها","مشخص کن کدام سایت یا مسیر در مرورگر باز شود، برای هر مسیر نام دلخواه بگذار (با نگه داشتن موس مسیر کامل دیده می‌شود) و سایت‌ها را با نام پررنگ در بالا سریع‌تر پیدا کن.","1.8.1"],
       ["پنلی که با یک نگاه خوانده می‌شود","تم روشن و تیره، یک جدول سایت‌ها با جست‌وجو و فیلتر، ویرایش در کشوی کناری، و افزودن سایت در سه قدم با پیش‌نمایش آنچه مرورگر می‌بیند.","1.8.0"],
       ["بررسی مسیرها با x-ui","مسیری که به یک اینباند x-ui می‌رود نشان می‌دهد کدام اینباند است و اگر به هم وصل نشوند هشدار می‌دهد: TLS فقط در یک طرف، path ناجور، یا Reality پشت Caddy.","1.7.3"],
       ["پر کردن از روی x-ui","پورت پنل، مسیر پایه و ساب از خود x-ui خوانده می‌شوند؛ لازم نیست چیزی تایپ کنی."],
@@ -594,7 +598,7 @@ fa:{
       ["xui fix","پنل و ساب x-ui را روی 127.0.0.1 می‌برد، فیلدهای گواهی‌ای را که Caddy لازم ندارد خالی می‌کند و Sub URI را تنظیم می‌کند. اول پشتیبان می‌گیرد."],
       ["IP واقعی بازدیدکننده، حتی پشت Cloudflare","فقط آدرس‌های خود Cloudflare برای CF-Connecting-IP معتبرند؛ پس x-ui، gRPC در Xray و هر برنامهٔ پشت Caddy خود کاربر را ثبت می‌کنند و کسی نمی‌تواند جعلش کند."],
       ["HTTP/3 فقط جایی که کار می‌کند","وقتی برنامهٔ دیگری (مثلاً Hysteria) پورت UDP 443 را دارد، Caddy آنجا روی HTTP/1.1 و HTTP/2 می‌ماند تا بعد از ریبوت از کار نیفتد."],
-      ["repair و fixbind","دسترسی فایل‌ها را درست می‌کند، bind جاافتاده را به بلاک سایت اضافه می‌کند و reload می‌زند."]]]
+      ["repair و fixbind","دسترسی فایل‌ها را درست می‌کند، bind جاافتاده را به بلاک سایت اضافه می‌کند، اگر DNSGuard بعد از Smart-Caddy نصب شده باشد Caddy را پشت آن می‌برد و reload می‌زند."]]]
   ],
 
   mH:"یک پورت 443، تقسیم‌شده با اسم",
