@@ -31,6 +31,8 @@ SELF_NAME="smart-caddy"
 #  fa: فهرست سایت‌ها: نام سایت به صورت پررنگ در بالا و دامنه زیر آن نمایش داده می‌شود تا پیدا کردن سرویس‌ها سریع‌تر شود.
 #  en: Front proxy installed after Smart-Caddy (DNSGuard, Xray, Nginx, HAProxy, etc.): doctor detects when another program owns :443 while Caddy is still on direct ports, and repair automatically moves Caddy to loopback (127.0.0.1:8444/8081 + PROXY protocol), rebinds all sites, and registers them in DNSGuard when present.
 #  fa: نصب پروکسی جلوی Smart-Caddy (مثل DNSGuard، Xray، Nginx، HAProxy و...): دستور doctor حالا وقتی برنامهٔ دیگری پورت 443 را گرفته باشد تشخیص می‌دهد و repair به صورت خودکار Caddy را روی loopback می‌برد، همه سایت‌ها را به 127.0.0.1 متصل می‌کند و در صورت وجود DNSGuard دامنه‌ها را هم در SNI_LOCAL_NAMES ثبت می‌کند.
+#  en: Restore missing sites.d import automatically: if another tool (such as DNSGuard) overwrites Caddyfile and drops 'import /etc/caddy/sites.d/*.caddy', doctor reports it and apply/repair/panel restore it automatically.
+#  fa: بازیابی خودکار خط import sites.d: اگر برنامهٔ دیگری (مثل DNSGuard) فایل Caddyfile را بازنویسی و خط import را پاک کرده باشد، doctor گزارش می‌دهد و apply/repair/panel آن را خودکار برمی‌گردانند.
 # v1.8.1 | 2026-12-22
 #  en: Sites list: each site and its paths/routes have an Openable tick and an optional name (both in the drawer and in the form) - named items show only their name (hover for the full path), and openable ones are tinted with your accent colour and grouped first.
 #  fa: فهرست سایت‌ها: هر سایت و مسیرهایش تیک «قابل باز شدن» و نام اختیاری دارند (هم در کشوی سایت و هم در فرم) - مسیرهای نام‌دار فقط نامشان را نشان می‌دهند (با نگه داشتن موس مسیر کامل دیده می‌شود) و مسیرهای قابل باز شدن با رنگ تم در ابتدا مرتب می‌شوند.
@@ -452,6 +454,7 @@ clear_stage() {
 apply() {
 	local log; log=$(mktemp)
 
+	ensure_sites_import
 	# a new bind address needs HTTP/3 off too when UDP 443 is taken
 	ensure_front_proxy
 	if [[ $FRONT_PROXY_CHANGED -eq 1 ]]; then
@@ -2579,6 +2582,24 @@ remove_stock_default_site() {
 	write_inplace "$CADDYFILE" "$tmp"
 }
 
+sites_import_present() {
+	[[ -f "$CADDYFILE" ]] && grep -qE "^[[:space:]]*import[[:space:]]+${SITES_DIR//./\\.}/\*\.caddy([[:space:]]|$)" "$CADDYFILE"
+}
+
+# If another program (e.g. DNSGuard) rewrote Caddyfile and dropped our
+# sites.d import line, restore it so sites managed by smart-caddy load again.
+ensure_sites_import() {
+	SITES_IMPORT_CHANGED=0
+	[[ -f "$CADDYFILE" ]] || return 0
+	mkdir -p "$SITES_DIR"
+	sites_import_present && return 0
+	stage_edit "$CADDYFILE"
+	printf '\n# --- sites managed by %s ---\nimport %s/*.caddy\n' \
+		"$SELF_NAME" "$SITES_DIR" >> "$CADDYFILE"
+	SITES_IMPORT_CHANGED=1
+	[[ "${1:-}" != quiet ]] && ok "restored 'import ${SITES_DIR}/*.caddy' in $CADDYFILE"
+}
+
 # When DNSGuard or any other program (Xray, Nginx, HAProxy, ...) takes :443
 # AFTER Smart-Caddy was installed, move Caddy to loopback (8081/8444 + PROXY
 # protocol), rebind sites to 127.0.0.1, and register them in DNSGuard if present.
@@ -2743,13 +2764,19 @@ cmd_repair() {
 		ok "no leftover placeholder site"
 	fi
 	ensure_front_proxy
-	if [[ $FRONT_PROXY_CHANGED -eq 1 ]]; then
+	ensure_sites_import
+	if [[ $FRONT_PROXY_CHANGED -eq 1 || $SITES_IMPORT_CHANGED -eq 1 ]]; then
 		if caddy_validate >/dev/null 2>&1; then
 			clear_stage
-			systemctl restart caddy 2>/dev/null && ok "Caddy restarted behind front proxy" \
-				|| { warn "Caddy did not start:"; last_caddy_error | sed 's/^/       /'; }
+			if [[ $FRONT_PROXY_CHANGED -eq 1 ]]; then
+				systemctl restart caddy 2>/dev/null && ok "Caddy restarted behind front proxy" \
+					|| { warn "Caddy did not start:"; last_caddy_error | sed 's/^/       /'; }
+			else
+				systemctl reload caddy 2>/dev/null && ok "Caddy reloaded with sites.d import" \
+					|| { warn "Caddy did not reload:"; last_caddy_error | sed 's/^/       /'; }
+			fi
 		else
-			rollback; warn "Caddy rejected the front-proxy change - files restored"
+			rollback; warn "Caddy rejected the front-proxy/import change - files restored"
 		fi
 	fi
 	ensure_h3_off
@@ -2914,6 +2941,12 @@ cmd_doctor() {
 	fi
 	[[ -f "$UI_PY" ]] && ok "panel source at $UI_PY" \
 		|| dim "no web panel installed (optional)"
+	if sites_import_present; then
+		ok "Caddyfile imports ${SITES_DIR}/*.caddy"
+	elif [[ -f "$CADDYFILE" ]]; then
+		warn "$CADDYFILE is missing 'import ${SITES_DIR}/*.caddy' - sites in $SITES_DIR are not loaded"
+		dim "fix: $SELF_NAME repair"
+	fi
 
 	hdr "3  Caddy service"
 	if systemctl is-active caddy >/dev/null 2>&1; then ok "running"
