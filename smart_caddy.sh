@@ -20,10 +20,13 @@
 # =============================================================================
 set -euo pipefail
 
-VERSION="1.8.4"
+VERSION="1.8.5"
 SELF_NAME="smart-caddy"
 
 # --- changes (newest first; the panel shows the last two) ---
+# v1.8.5 | 2026-12-29
+#  en: Fix static directory backends (such as /var/www/...) being rejected or moved into Panel base path when editing sites that also have panel/subscription routes.
+#  fa: رفع باگ پذیرفته‌نشدن مسیر پوشه سایت استاتیک (مثل /var/www/...) به عنوان مقصد اصلی هنگام ویرایش سایت‌هایی که مسیر پنل یا سابسکریپشن دارند.
 # v1.8.4 | 2026-12-29
 #  en: Fix panel hanging on "Working..." when adding/editing a site behind DNSGuard: defer the DNSGuard restart by 1s so the HTTP response reaches the browser cleanly, and handle transient network drops gracefully in the Save form.
 #  fa: رفع باگ گیر کردن پنل روی «در حال انجام…» هنگام افزودن/ویرایش سایت پشت DNSGuard: ریستارت DNSGuard با ۱ ثانیه تأخیر انجام می‌شود تا پاسخ به مرورگر برسد و در صورت قطعی لحظه‌ای شبکه نیز فرم به‌جای گیر کردن، خودکار وضعیت را رفرش می‌کند.
@@ -8765,7 +8768,7 @@ function startEdit(s){
   $('#sec-extra').open = !!(s.extra || s.blocks || (s.aliases || []).length || s.no_encode);
   syncExtra();
   setKind(s.routes.some(r => r.kind === 'ws' || r.kind === 'h2c') ? 'inbound'
-        : (s.insecure || s.nobuffer) ? 'panel' : 'web', false);
+        : ((s.insecure || s.nobuffer) && !(s.target || '').startsWith('/')) ? 'panel' : 'web', false);
   $('#f-domain').readOnly = true;
   $('#edit-note').hidden = !s.imported;
   $('#drop-note').hidden = !(s.unknown && s.unknown.length);
@@ -8918,7 +8921,8 @@ $('#add').onsubmit = async e => {
   }
   // the commonest slip: the panel's base path typed as its backend
   const tv = $('#f-target').value.trim();
-  if ($('#f-panel').checked && tv.startsWith('/')){
+  const isFsDir = /^\/(var|srv|opt|home|usr|root|www|data|mnt|tmp)\//i.test(tv);
+  if ($('#f-panel').checked && tv.startsWith('/') && !isFsDir){
     if (!$('#f-path').value.trim()) $('#f-path').value = tv;
     $('#f-target').value = '';
     toast(t('err_panel_path', tv), true);
