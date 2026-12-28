@@ -20,10 +20,13 @@
 # =============================================================================
 set -euo pipefail
 
-VERSION="1.8.5"
+VERSION="1.8.6"
 SELF_NAME="smart-caddy"
 
 # --- changes (newest first; the panel shows the last two) ---
+# v1.8.6 | 2026-12-29
+#  en: Allow existing static directories (e.g. /var/www/...) as main backend in CLI/panel even when Admin panel option is ticked (for cover sites with panel/sub routes).
+#  fa: اجازه دادن به پوشه‌های واقعی سایت استاتیک (مثل /var/www/...) در بک‌اند CLI و پنل حتی وقتی تیک Admin panel روشن است (مناسب سایت پوششی کنار مسیرهای پنل و ساب).
 # v1.8.5 | 2026-12-29
 #  en: Fix static directory backends (such as /var/www/...) being rejected or moved into Panel base path when editing sites that also have panel/subscription routes.
 #  fa: رفع باگ پذیرفته‌نشدن مسیر پوشه سایت استاتیک (مثل /var/www/...) به عنوان مقصد اصلی هنگام ویرایش سایت‌هایی که مسیر پنل یا سابسکریپشن دارند.
@@ -1651,7 +1654,7 @@ cmd_add() {
 	fi
 	tkind="${tinfo%% *}"; target="${tinfo#* }"
 	# a panel's base path typed as its backend would serve an empty folder
-	[[ "$preset" == panel && "$tkind" == files ]] && die "an admin panel needs its port as the backend (e.g. 2053), not '$target'
+	[[ "$preset" == panel && "$tkind" == files && ! -d "$target" ]] && die "an admin panel needs its port as the backend (e.g. 2053), not '$target'
        the panel's base path goes in --path"
 	if [[ -f "$(site_file "$domain")" && $replace -eq 0 ]]; then
 		die "$domain already exists. Remove it first: $SELF_NAME del $domain  (or pass --replace)"
