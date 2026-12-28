@@ -20,10 +20,13 @@
 # =============================================================================
 set -euo pipefail
 
-VERSION="1.8.3"
+VERSION="1.8.4"
 SELF_NAME="smart-caddy"
 
 # --- changes (newest first; the panel shows the last two) ---
+# v1.8.4 | 2026-12-29
+#  en: Fix panel hanging on "Working..." when adding/editing a site behind DNSGuard: defer the DNSGuard restart by 1s so the HTTP response reaches the browser cleanly, and handle transient network drops gracefully in the Save form.
+#  fa: رفع باگ گیر کردن پنل روی «در حال انجام…» هنگام افزودن/ویرایش سایت پشت DNSGuard: ریستارت DNSGuard با ۱ ثانیه تأخیر انجام می‌شود تا پاسخ به مرورگر برسد و در صورت قطعی لحظه‌ای شبکه نیز فرم به‌جای گیر کردن، خودکار وضعیت را رفرش می‌کند.
 # v1.8.3 | 2026-12-29
 #  en: Sites list: sort sites (Custom drag order, Active first, Domain A-Z/Z-A, Name, Cert expiry) and drag-and-drop rows to reorder, saved persistently on the server.
 #  fa: فهرست سایت‌ها: مرتب‌سازی (ترتیب دلخواه با درگ، فعال‌ها بالا، دامنه، نام، انقضای گواهی) و جابه‌جایی ردیف‌ها با Drag & Drop با ذخیره دائمی روی سرور.
@@ -304,7 +307,14 @@ dnsguard_add_name() {
 		"$bak" "$DNSGUARD_ENV" | grep -vE '^[-+ ](ADMIN_KEY|TOKEN|BOT_TOKEN|NODE_KEY|SNI_PASS)=' \
 		>> "$ACTIVITY_DIFF" 2>/dev/null || true
 	rm -f "$bak"
-	if systemctl restart dnsguard 2>/dev/null; then
+	if [[ "${SMART_CADDY_SOURCE:-}" == "panel" ]]; then
+		if command -v systemd-run >/dev/null 2>&1; then
+			systemd-run --quiet --no-block --on-active=1s systemctl restart dnsguard 2>/dev/null || true
+		else
+			nohup sh -c 'sleep 1; systemctl restart dnsguard' </dev/null >/dev/null 2>&1 &
+		fi
+		ok "DNSGuard will reload with $d in 1s (deferred so the panel finishes cleanly)"
+	elif systemctl restart dnsguard 2>/dev/null; then
 		ok "DNSGuard now hands $d to Caddy (restarted it - DNS paused for a few seconds)"
 	else
 		warn "added $d to SNI_LOCAL_NAMES but could not restart dnsguard - restart it by hand"
@@ -8937,9 +8947,19 @@ $('#add').onsubmit = async e => {
   busy = true;
   $('#btn-add').disabled = true;
   $('#btn-add').textContent = t('working');
-  const r = await api(editing ? 'api/edit' : 'api/add', body);
-  $('#btn-add').disabled = false;
-  busy = false;
+  let r = null;
+  try {
+    r = await api(editing ? 'api/edit' : 'api/add', body);
+  } catch (err) {
+    // Front proxy (e.g. DNSGuard) may have restarted mid-request; wait briefly and sync state
+    await new Promise(res => setTimeout(res, 2500));
+    try { await load(); } catch (_) {}
+    const exists = SITES.some(x => x.domain === body.domain);
+    r = {ok: exists, out: exists ? 'Saved (connection reset during proxy reload)' : String(err)};
+  } finally {
+    $('#btn-add').disabled = false;
+    busy = false;
+  }
   toast(r.ok ? t(editing ? 'toast_updated' : 'toast_live', body.domain) : t('toast_failed'), !r.ok);
   const title = (editing ? t('edit') : t('btn_add')) + ' ' + body.domain;
   show(title, r.out);
