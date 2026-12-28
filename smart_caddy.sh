@@ -20,10 +20,15 @@
 # =============================================================================
 set -euo pipefail
 
-VERSION="1.8.2"
+VERSION="1.8.3"
 SELF_NAME="smart-caddy"
 
 # --- changes (newest first; the panel shows the last two) ---
+# v1.8.3 | 2026-12-29
+#  en: Sites list: sort sites (Custom drag order, Active first, Domain A-Z/Z-A, Name, Cert expiry) and drag-and-drop rows to reorder, saved persistently on the server.
+#  fa: فهرست سایت‌ها: مرتب‌سازی (ترتیب دلخواه با درگ، فعال‌ها بالا، دامنه، نام، انقضای گواهی) و جابه‌جایی ردیف‌ها با Drag & Drop با ذخیره دائمی روی سرور.
+#  en: Internal Route Path Rewrite: each route now has an optional Rewrite path (Caddy uri replace) so old paths (such as old subscription links) can transparently serve a new internal path without leaking the new path/domain via redirect; routes using redirect: also display a security warning.
+#  fa: بازنویسی داخلی مسیر (Rewrite): هر مسیر حالا فیلد اختیاری Rewrite دارد (uri replace در Caddy) تا مسیرهای قدیمی (مثل لینک ساب قبلی) بدون Redirect و بدون لو رفتن دامنه/مسیر جدید، داخل سرور به مسیر جدید هدایت شوند؛ همچنین در صورت استفاده از redirect: روی مسیر، هشدار امنیتی نمایش داده می‌شود.
 # v1.8.2 | 2026-12-22
 #  en: Enable / disable sites and individual paths: pause any domain or route with one click (without deleting its config), with clear red Disabled badges, a Disabled filter chip, and preserved state across form saves.
 #  fa: فعال و غیرفعال کردن سایت‌ها و مسیرها: هر دامنه یا مسیر را با یک کلیک موقتاً غیرفعال کن (بدون پاک شدن تنظیمات)، با نشانگر قرمز «غیرفعال»، فیلتر غیرفعال‌ها و حفظ وضعیت پس از ذخیره فرم.
@@ -1527,7 +1532,7 @@ cmd_add() {
 	local paths="" insecure=0 nobuffer=0 preset="" wizard=0 strict_path=0 no_open=0 open_name=""
 	local behind_xray=0 listen_port="" replace=0 routes=() extra_file="" site_name=""
 	local aliases="" no_encode=0 blocks_file=""
-	local -A route_labels=()
+	local -A route_labels=() route_rewrites=()
 
 	# No arguments at all -> walk the user through it.
 	if [[ -z "$domain" ]]; then
@@ -1572,6 +1577,7 @@ cmd_add() {
 			--strict-path)  strict_path=1;         shift ;;
 			--route)        routes+=("${2:?}");    shift 2 ;;
 			--route-label)  local _rl="${2:?}"; route_labels["${_rl%%=*}"]="$(printf '%s' "${_rl#*=}" | tr -d '\000-\037|')"; shift 2 ;;
+			--route-rewrite) local _rr="${2:?}"; route_rewrites["${_rr%%=*}"]="$(printf '%s' "${_rr#*=}" | tr -d '\000-\037 ')"; shift 2 ;;
 			--extra-file)   extra_file="${2:?}";   shift 2 ;;
 			--alias)        aliases="${aliases:+$aliases,}${2:?}"; shift 2 ;;
 			--no-encode)    no_encode=1;           shift ;;
@@ -1901,6 +1907,10 @@ cmd_add() {
 			echo -e "\t# route: ${rpath_only}${rmeta:+ (${rmeta})}${rlbl:+ | ${rlbl}}"
 			ri=$((ri+1))
 			printf '\thandle %s {\n' "${rs%% *}"
+			if [[ -n "${route_rewrites[$rpath_only]+x}" && -n "${route_rewrites[$rpath_only]}" ]]; then
+				local _rfrom="${rpath_only%\*}"
+				printf '\t\turi replace %s %s\n' "$_rfrom" "${route_rewrites[$rpath_only]}"
+			fi
 			rs="${rs#* }"
 			render_body $'\t\t' "${rs%% *}" "${rs#* }"
 			echo -e "\t}"
@@ -3847,6 +3857,7 @@ def parse_site(text):
     kinds = {}          # route path -> type the panel chose ("# route: /p (ws,inb)")
     roles = {}          # route path -> explicit "open" or "inb"
     disabled_rts = set()
+    rewrites = {}       # route path -> internal uri replace target
     labels = {}         # route path -> optional display name ("# route: /p (web,open) | Panel")
     for m in re.finditer(r"^\s*# route: (\S+)(?: \((ws|web|h2c)(?:,(open|inb))?(?:,(off))?\))?(?:\s*\|\s*(.+?))?\s*$", text, re.M):
         if m.group(2):
@@ -3880,7 +3891,8 @@ def parse_site(text):
                                else kinds.get(path, "web"),
                                "openable": True if rl == "open" else (False if rl == "inb" else None),
                                "disabled": bool(disabled or path in disabled_rts),
-                               "label": labels.get(path, "")})
+                               "label": labels.get(path, ""),
+                               "rewrite": rewrites.get(path, "")})
 
     # Parse disabled route blocks commented with "# off: " so they stay visible in the panel.
     off_handle = None
@@ -3908,6 +3920,9 @@ def parse_site(text):
                 off_depth = 0
             continue
         if off_depth == 1:
+            if iw[0] == "uri" and len(iw) >= 4 and iw[1] == "replace":
+                rewrites[off_handle] = iw[3]
+                continue
             t = body_target(iw)
             if t is not None:
                 route(off_handle, t, disabled=True)
@@ -3965,6 +3980,10 @@ def parse_site(text):
                 continue
             if d == "encode" and parent == "site":
                 saw_encode = True
+            if parent == "handle" and d == "uri" and len(words) >= 4 and words[1] == "replace":
+                if handle:
+                    rewrites[handle] = words[3]
+                continue
             if d not in FORM_TOP:
                 info["unknown"].append(d)
             elif d == "reverse_proxy" and parent == "site" and len(words) > 2 \
@@ -4563,6 +4582,32 @@ def clean_brand(d):
     return {"name": name, "icon": icon, "color": color if color in BRAND_COLORS else "violet"}
 
 
+SITE_ORDER_FILE = "/etc/smart-caddy-site-order.json"
+
+def load_site_order():
+    try:
+        with open(SITE_ORDER_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            if isinstance(data, list):
+                return [str(x).strip().lower() for x in data if isinstance(x, str) and x.strip()]
+    except Exception:
+        pass
+    return []
+
+def save_site_order(order):
+    clean = []
+    seen = set()
+    for x in (order or []):
+        d = str(x).strip().lower()
+        if d and d not in seen and RE_DOMAIN.match(d):
+            seen.add(d)
+            clean.append(d)
+    tmp = SITE_ORDER_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(clean, f)
+    os.replace(tmp, SITE_ORDER_FILE)
+    return clean
+
 def load_brand():
     try:
         with open(BRAND_FILE) as fh:
@@ -4823,6 +4868,7 @@ class Handler(BaseHTTPRequestHandler):
                 "ports": {"80": port_owner(80), "443": port_owner(443)},
                 "front": front_proxy(),
                 "sites": read_sites(),
+                "site_order": load_site_order(),
                 "direct": direct_routes(),
                 "caddyfile": caddyfile_blocks(),
                 "brand": load_brand(),
@@ -4940,6 +4986,13 @@ class Handler(BaseHTTPRequestHandler):
             rlbl = re.sub(r"[\x00-\x1f\x7f|]", "", str((r or {}).get("label", ""))).strip()[:40]
             if rlbl:
                 args += ["--route-label", f"{rp}={rlbl}"]
+            rrw = str((r or {}).get("rewrite", "")).strip()
+            if rrw:
+                if not rrw.startswith("/"):
+                    rrw = "/" + rrw
+                if not RE_PATH.match(rrw):
+                    return self.send_json({"ok": False, "out": f"invalid rewrite path: {rrw}"}, 400)
+                args += ["--route-rewrite", f"{rp}={rrw}"]
 
         for p in (data.get("paths") or []):
             p = str(p).strip()
@@ -5121,6 +5174,13 @@ class Handler(BaseHTTPRequestHandler):
                 fh.write(new_text)
             os.replace(tmp, fpath)
             return self.send_json({"ok": True})
+
+        if path == "/api/site-order":
+            order = data.get("order", [])
+            if not isinstance(order, list):
+                return self.send_json({"ok": False, "out": "order must be a list"}, 400)
+            saved = save_site_order(order)
+            return self.send_json({"ok": True, "order": saved})
 
         if path == "/api/site-toggle":
             domain = str(data.get("domain", "")).strip().lower()
@@ -5962,7 +6022,17 @@ textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-m
 .sd-chips button{padding:5px 11px;font-size:12.5px;border-radius:8px;color:var(--mut);background:transparent;border:1px solid var(--stroke)}
 .sd-chips button i{display:inline-block;unicode-bidi:isolate;font-style:normal;font-family:var(--mono);font-size:11.5px;color:var(--dim);margin-inline-start:6px}
 .sd-chips button.on{color:var(--ink);border-color:var(--stroke-2);background:var(--glass-3)}
-.sd-th,.sd-it{display:grid;grid-template-columns:10px minmax(180px,1.1fr) minmax(0,1.6fr) minmax(110px,.55fr) minmax(0,.8fr) 16px;
+.sd-sort{margin-inline-start:auto;padding:6px 10px;font-size:12.5px;border-radius:8px;color:var(--ink);background:var(--glass-2);border:1px solid var(--stroke);cursor:pointer}
+.sd-sort:focus{outline:none;border-color:var(--stroke-2)}
+.sd-drag{display:inline-flex;align-items:center;justify-content:center;color:var(--dim);cursor:grab;user-select:none;opacity:.55;transition:opacity .15s,color .15s}
+.sd-it:hover .sd-drag{opacity:1;color:var(--mut)}
+.sd-it.dragging{opacity:.4}
+.sd-it.drop-above{box-shadow:inset 0 2px 0 var(--acc)}
+.sd-it.drop-below{box-shadow:inset 0 -2px 0 var(--acc)}
+.r-rw{flex:1 1 180px;min-width:150px;padding:4px 8px;font-size:12px;font-family:var(--mono);border:1px solid var(--stroke);border-radius:7px;background:var(--glass);color:var(--ink)}
+.r-rw:focus{outline:none;border-color:var(--stroke-2)}
+.sd-rt .rw-b{font-style:normal;font-size:11px;color:var(--acc);opacity:.9;margin-inline-start:4px}
+.sd-th,.sd-it{display:grid;grid-template-columns:16px 10px minmax(180px,1.1fr) minmax(0,1.6fr) minmax(110px,.55fr) minmax(0,.8fr) 16px;
   gap:18px;align-items:center}
 .sd-th{padding:11px 20px;font-size:12.5px;font-weight:500;color:var(--mut);background:var(--glass-2);border-bottom:1px solid var(--stroke-2)}
 .sd-it{width:100%;padding:13px 20px;border:0;border-bottom:1px solid var(--stroke);border-radius:0;background:transparent;
@@ -7465,13 +7535,16 @@ function render(d){
       const op = routeOpenable(r);
       const rOff = !!r.disabled;
       const rlbl = (r.label || '').trim();
+      const rrw = (r.rewrite || '').trim();
+      const rwTag = rrw ? '<i class="rw-b">↪ ' + esc(rrw) + '</i>' : '';
+      const rwTip = rrw ? ' [rewrite → ' + rrw + ']' : '';
       if (op && !rOff && !s.disabled){
         if (rlbl){
           openLinks.push('<a class="sd-rt named' + (hasW ? ' warn' : '') + '" href="' + esc(rh) + '" target="_blank" rel="noopener" title="'
-            + esc(rh + ' → ' + r.target) + '"><span>' + esc(rlbl) + '</span>' + EXT_IC + '</a>');
+            + esc(rh + rwTip + ' → ' + r.target) + '"><span>' + esc(rlbl) + '</span>' + rwTag + EXT_IC + '</a>');
         } else {
           openLinks.push('<a class="sd-rt ltr' + (hasW ? ' warn' : '') + '" href="' + esc(rh) + '" target="_blank" rel="noopener" title="'
-            + esc(rh + ' → ' + r.target) + '"><span>' + esc(disp) + '</span>'
+            + esc(rh + rwTip + ' → ' + r.target) + '"><span>' + esc(disp) + '</span>' + rwTag
             + (stg ? '<em>' + esc(stg) + '</em>' : '') + EXT_IC + '</a>');
         }
       } else {
@@ -7479,10 +7552,10 @@ function render(d){
         const offTag = rOff ? '<em>' + esc(t('rt_off')) + '</em>' : '';
         if (rlbl){
           inbLinks.push('<span class="sd-rt inb named' + (hasW ? ' warn' : '') + offCls + '" title="'
-            + esc(r.path + ' → ' + r.target) + '"><span>' + esc(rlbl) + '</span>' + offTag + '</span>');
+            + esc(r.path + rwTip + ' → ' + r.target) + '"><span>' + esc(rlbl) + '</span>' + rwTag + offTag + '</span>');
         } else {
           inbLinks.push('<span class="sd-rt inb ltr' + (hasW ? ' warn' : '') + offCls + '" title="'
-            + esc(r.path + ' → ' + r.target) + '"><span>' + esc(disp) + '</span>'
+            + esc(r.path + rwTip + ' → ' + r.target) + '"><span>' + esc(disp) + '</span>' + rwTag
             + (rOff ? offTag : (stg ? '<em>' + esc(stg) + '</em>' : '')) + '</span>');
         }
       }
@@ -7529,22 +7602,69 @@ function render(d){
 // Sites tab: one full-width list; a click opens the site and its form in a drawer.
 // The frame is built once, so a refresh keeps the search text and the open form.
 let SDQ_TYPED = false;
+let SITE_SORT = localStorage.getItem('sc_site_sort') || 'custom';
+let SITE_ORDER = [];
+let SD_LAST_DH = '';
+
+function sdSortedRows(){
+  const arr = ROWS.slice();
+  const orderMap = new Map(SITE_ORDER.map((d, idx) => [d, idx]));
+  const certDays = r => (typeof r.s.cert === 'number' ? r.s.cert : 999999);
+  if (SITE_SORT === 'custom'){
+    arr.sort((a, b) => {
+      const ia = orderMap.has(a.s.domain) ? orderMap.get(a.s.domain) : 999999;
+      const ib = orderMap.has(b.s.domain) ? orderMap.get(b.s.domain) : 999999;
+      if (ia !== ib) return ia - ib;
+      return a.s.domain.localeCompare(b.s.domain);
+    });
+  } else if (SITE_SORT === 'active'){
+    arr.sort((a, b) => (a.off === b.off ? a.s.domain.localeCompare(b.s.domain) : (a.off ? 1 : -1)));
+  } else if (SITE_SORT === 'domain-asc'){
+    arr.sort((a, b) => a.s.domain.localeCompare(b.s.domain));
+  } else if (SITE_SORT === 'domain-desc'){
+    arr.sort((a, b) => b.s.domain.localeCompare(a.s.domain));
+  } else if (SITE_SORT === 'name-asc'){
+    arr.sort((a, b) => (a.s.name || a.s.domain).localeCompare(b.s.name || b.s.domain));
+  } else if (SITE_SORT === 'cert-asc'){
+    arr.sort((a, b) => certDays(a) - certDays(b) || a.s.domain.localeCompare(b.s.domain));
+  }
+  return arr;
+}
+
 function sdRender(dh){
+  if (typeof dh === 'string') SD_LAST_DH = dh;
+  if (STATE && Array.isArray(STATE.site_order)) SITE_ORDER = STATE.site_order.slice();
   if (!$('#sites .sd')){
     // readonly until focused: browsers would otherwise fill a saved username in here
     $('#sites').innerHTML = '<div class="sd"><div class="sd-list glass"><div class="sd-bar">'
       + '<input type="search" id="sd-q" name="sd-filter" autocomplete="off" spellcheck="false" readonly>'
-      + '<div class="sd-chips" id="sd-chips"></div></div><div class="sd-th" id="sd-th"></div><div class="sd-items" id="sd-items"></div></div></div>'
+      + '<div class="sd-chips" id="sd-chips"></div>'
+      + '<select id="sd-sort" class="sd-sort" aria-label="Sort sites">'
+      + '<option value="custom">Sort: Custom (Drag)</option>'
+      + '<option value="active">Sort: Active first</option>'
+      + '<option value="domain-asc">Sort: Domain (A-Z)</option>'
+      + '<option value="domain-desc">Sort: Domain (Z-A)</option>'
+      + '<option value="name-asc">Sort: Name (A-Z)</option>'
+      + '<option value="cert-asc">Sort: Cert expiry</option>'
+      + '</select></div><div class="sd-th" id="sd-th"></div><div class="sd-items" id="sd-items"></div></div></div>'
       + '<div id="dlist-wrap"></div>';
     const q = $('#sd-q');
     q.onfocus = () => q.removeAttribute('readonly');
     q.onkeydown = () => { SDQ_TYPED = true; };
     q.oninput = () => { if (!SDQ_TYPED) q.value = ''; sdFilter(); };
+    const sel = $('#sd-sort');
+    sel.value = SITE_SORT;
+    sel.onchange = () => {
+      SITE_SORT = sel.value;
+      localStorage.setItem('sc_site_sort', SITE_SORT);
+      sdRender(SD_LAST_DH);
+    };
   }
+  if ($('#sd-sort')) $('#sd-sort').value = SITE_SORT;
   if (!SDQ_TYPED) $('#sd-q').value = '';
   $('#sd-q').placeholder = t('sd_search');
   $('#sd-q').setAttribute('aria-label', t('sd_search'));
-  $('#sd-th').innerHTML = '<span></span><span>' + esc(t('th_domain')) + '</span><span>' + esc(t('th_backend')) + '</span><span>'
+  $('#sd-th').innerHTML = '<span></span><span></span><span>' + esc(t('th_domain')) + '</span><span>' + esc(t('th_backend')) + '</span><span>'
     + esc(t('as_cert')) + '</span><span>' + esc(t('th_notes')) + '</span><span></span>';
   const c = {all: ROWS.length};
   for (const k of ['warn', 'cdn', 'panel', 'off']) c[k] = ROWS.filter(r => r[k]).length;
@@ -7558,8 +7678,12 @@ function sdRender(dh){
   });
   const chev = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
   const extIc = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5h5v5"/><path d="M10 14L19 5"/><path d="M19 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h4"/></svg>';
-  $('#sd-items').innerHTML = ROWS.map(r =>
-    '<div class="sd-it' + (r.off ? ' is-off' : '') + '" role="button" tabindex="0" data-sel="' + r.i + '"><span class="sdot ' + r.st + '"></span>'
+  const gripIc = '<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="3.5" r="1.2"/><circle cx="10.5" cy="3.5" r="1.2"/><circle cx="5.5" cy="8" r="1.2"/><circle cx="10.5" cy="8" r="1.2"/><circle cx="5.5" cy="12.5" r="1.2"/><circle cx="10.5" cy="12.5" r="1.2"/></svg>';
+  const ordered = sdSortedRows();
+  $('#sd-items').innerHTML = ordered.map(r =>
+    '<div class="sd-it' + (r.off ? ' is-off' : '') + '" role="button" tabindex="0" draggable="true" data-sel="' + r.i + '" data-dom="' + esc(r.s.domain) + '">'
+    + '<span class="sd-drag" title="Drag to reorder">' + gripIc + '</span>'
+    + '<span class="sdot ' + r.st + '"></span>'
     + '<span class="c-dom"><span class="dom-row"><b>' + esc(r.s.name || r.s.domain) + '</b>'
     + (r.siteOpen ? '<a class="sd-open" href="' + esc(r.url) + '" target="_blank" rel="noopener" title="' + esc(r.url) + '" aria-label="' + esc(r.url) + '">' + extIc + '</a>' : '')
     + '</span>'
@@ -7567,15 +7691,58 @@ function sdRender(dh){
     + '<span class="c-be">' + r.be + '</span><span class="c-cert ' + r.ccls + '">' + r.cert + '</span>'
     + '<span class="c-tags">' + r.tg + '</span>' + chev + '</div>').join('')
     + '<div class="sd-none" id="sd-none" hidden>' + esc(t('sd_none')) + '</div>';
+
+  let dragDom = null;
   document.querySelectorAll('#sd-items [data-sel]').forEach(b => {
     const openRow = () => {
       const s = SITES[+b.dataset.sel];
       if (s && !(EDITING && EDITING.domain === s.domain)) startEdit(s);
     };
-    b.onclick = e => { if (!e.target.closest('a,button')) openRow(); };
+    b.onclick = e => { if (!e.target.closest('a,button,.sd-drag')) openRow(); };
     b.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('a,button')){ e.preventDefault(); openRow(); } };
+    b.ondragstart = e => {
+      dragDom = b.dataset.dom;
+      b.classList.add('dragging');
+      if (e.dataTransfer){ e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragDom); }
+    };
+    b.ondragend = () => {
+      dragDom = null;
+      document.querySelectorAll('#sd-items .sd-it').forEach(x => x.classList.remove('dragging', 'drop-above', 'drop-below'));
+    };
+    b.ondragover = e => {
+      if (!dragDom || dragDom === b.dataset.dom) return;
+      e.preventDefault();
+      const rect = b.getBoundingClientRect();
+      const above = (e.clientY - rect.top) < rect.height / 2;
+      b.classList.toggle('drop-above', above);
+      b.classList.toggle('drop-below', !above);
+    };
+    b.ondragleave = () => {
+      b.classList.remove('drop-above', 'drop-below');
+    };
+    b.ondrop = async e => {
+      e.preventDefault();
+      const targetDom = b.dataset.dom;
+      const above = b.classList.contains('drop-above');
+      b.classList.remove('drop-above', 'drop-below');
+      if (!dragDom || dragDom === targetDom) return;
+      const current = sdSortedRows().map(x => x.s.domain);
+      const fromIdx = current.indexOf(dragDom);
+      if (fromIdx < 0) return;
+      current.splice(fromIdx, 1);
+      let toIdx = current.indexOf(targetDom);
+      if (toIdx < 0) return;
+      if (!above) toIdx += 1;
+      current.splice(toIdx, 0, dragDom);
+      SITE_ORDER = current;
+      if (STATE) STATE.site_order = current.slice();
+      SITE_SORT = 'custom';
+      localStorage.setItem('sc_site_sort', 'custom');
+      sdRender(SD_LAST_DH);
+      await api('api/site-order', {order: current});
+    };
   });
-  $('#dlist-wrap').innerHTML = dh;
+  $('#dlist-wrap').innerHTML = SD_LAST_DH;
   sdFilter();
   sdPaint();
 }
@@ -8145,7 +8312,7 @@ function normPath(p){
   return p;
 }
 
-function addRouteRow(path, target, kind, openable, label){
+function addRouteRow(path, target, kind, openable, label, rewrite){
   target = target || '';
   if (/^h2c:\/\//.test(target)){ kind = 'h2c'; target = target.slice(6).replace(/^127\.0\.0\.1:(\d+)$/, '$1'); }
   kind = ROUTE_KINDS.includes(kind) ? kind : 'web';
@@ -8161,6 +8328,7 @@ function addRouteRow(path, target, kind, openable, label){
                 + ROUTE_KINDS.map(k => '<label><input type="radio" name="rk' + n + '" value="' + k + '"><span></span></label>').join('')
                 + '</div><label class="rt-chk r-role"><input type="checkbox"><span></span></label>'
                 + '<input type="text" class="r-lbl" maxlength="40">'
+                + '<input type="text" class="r-rw ltr" dir="ltr" placeholder="Rewrite path (optional, e.g. /new/)" title="Internal path rewrite (uri replace) without exposing the new path via redirect">'
                 + '</div><div class="hint r-help"></div><div class="r-warn" hidden></div>';
   row.querySelector('.r-path').value = path || '';
   row.querySelector('.r-target').value = target;
@@ -8168,6 +8336,8 @@ function addRouteRow(path, target, kind, openable, label){
   row.querySelector('.r-role input').checked = op;
   const lblInp = row.querySelector('.r-lbl');
   lblInp.value = label || '';
+  const rwInp = row.querySelector('.r-rw');
+  rwInp.value = rewrite || '';
   row.querySelectorAll('.r-kind input').forEach(i => i.onchange = () => {
     if (!row.dataset.roleManual){
       row.querySelector('.r-role input').checked = (routeKind(row) === 'web');
@@ -8198,7 +8368,8 @@ function rowRoute(r){
     target = 'h2c://' + target;
   }
   const lblEl = r.querySelector('.r-lbl');
-  return {path: normPath(r.querySelector('.r-path').value), target, kind, openable: routeRole(r), label: lblEl ? lblEl.value.trim() : ''};
+  const rwEl = r.querySelector('.r-rw');
+  return {path: normPath(r.querySelector('.r-path').value), target, kind, openable: routeRole(r), label: lblEl ? lblEl.value.trim() : '', rewrite: rwEl ? rwEl.value.trim() : ''};
 }
 function readRoutes(){
   return [...document.querySelectorAll('#routes .route')].map(rowRoute).filter(r => r.path || r.target);
@@ -8233,8 +8404,19 @@ function routeCheck(row){
   }
   const warn = ib ? routeProblems(r.target, r.path, $('#f-panel').checked, ib) : [];
   row.classList.toggle('bad', warn.length > 0);
-  box.hidden = !ib;
-  if (!ib){ box.innerHTML = ''; rwSummary(); return; }
+  const isRedir = /^redirect:/i.test(r.target || '');
+  box.hidden = !ib && !isRedir;
+  if (!ib){
+    box.innerHTML = isRedir
+      ? '<div class="rw-item"><span class="tag warn">Warning</span><span class="msg">'
+        + (LANG === 'fa'
+          ? 'استفاده از Redirect آدرس مقصد را در هدر Location لو می‌دهد. برای تغییر مسیر مخفی بدون لو رفتن دامنه/مسیر جدید، از فیلد Rewrite استفاده کنید.'
+          : 'Redirect exposes the destination URL in the HTTP Location header. To migrate paths silently without leaking the new path/domain, use the Rewrite field instead.')
+        + '</span></div>'
+      : '';
+    rwSummary();
+    return;
+  }
   const what = '#' + ib.id + (ib.remark ? ' ' + ib.remark : '') + ' · ' + ib.net + ' · ' + ib.sec
              + (ib.path ? ' · ' + ib.path : '');
   let h = '<div class="sline">' + t('sni_ib', '<bdi dir="ltr">' + esc(what) + '</bdi>') + '</div>';
@@ -8562,7 +8744,7 @@ function startEdit(s){
   for (const r of s.routes){
     const op = typeof r.openable === 'boolean' ? r.openable
       : !(r.kind === 'ws' || r.kind === 'h2c' || /^h2c:\/\//.test(r.target || '') || r.inbound);
-    addRouteRow(r.path, r.target, r.kind, op, r.label || '');
+    addRouteRow(r.path, r.target, r.kind, op, r.label || '', r.rewrite || '');
   }
   syncRoutes();
   routeCheckAll();
