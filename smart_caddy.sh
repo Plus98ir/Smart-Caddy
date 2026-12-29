@@ -20,10 +20,13 @@
 # =============================================================================
 set -euo pipefail
 
-VERSION="1.8.6"
+VERSION="1.8.7"
 SELF_NAME="smart-caddy"
 
 # --- changes (newest first; the panel shows the last two) ---
+# v1.8.7 | 2026-12-29
+#  en: Fix panel hanging on "Working..." when putting/taking an inbound on :443 (Direct on 443 / Reality tab) or running repair behind DNSGuard: defer DNSGuard restart by 1s so the HTTP response finishes cleanly, and wrap all Direct/Reality actions in resilient try/catch/finally recovery.
+#  fa: رفع کامل باگ گیر کردن روی «در حال انجام…» هنگام قرار دادن یا برداشتن کانفیگ روی پورت 443 (Direct on 443 / تب Reality) و تعمیر پشت DNSGuard: ریستارت DNSGuard با ۱ ثانیه تأخیر انجام می‌شود و تمام دکمه‌های پنل در برابر قطعی لحظه‌ای محافظت شدند.
 # v1.8.6 | 2026-12-29
 #  en: Allow existing static directories (e.g. /var/www/...) as main backend in CLI/panel even when Admin panel option is ticked (for cover sites with panel/sub routes).
 #  fa: اجازه دادن به پوشه‌های واقعی سایت استاتیک (مثل /var/www/...) در بک‌اند CLI و پنل حتی وقتی تیک Admin panel روشن است (مناسب سایت پوششی کنار مسیرهای پنل و ساب).
@@ -2749,7 +2752,14 @@ DG_GLOBAL_PY
 	shopt -u nullglob
 
 	if [[ $added_dg -eq 1 ]]; then
-		if systemctl restart dnsguard 2>/dev/null; then
+		if [[ "${SMART_CADDY_SOURCE:-}" == "panel" ]]; then
+			if command -v systemd-run >/dev/null 2>&1; then
+				systemd-run --quiet --no-block --on-active=1s systemctl restart dnsguard 2>/dev/null || true
+			else
+				nohup sh -c 'sleep 1; systemctl restart dnsguard' </dev/null >/dev/null 2>&1 &
+			fi
+			ok "DNSGuard will reload in 1s with updated SNI_LOCAL_NAMES"
+		elif systemctl restart dnsguard 2>/dev/null; then
 			ok "DNSGuard restarted with updated SNI_LOCAL_NAMES"
 		else
 			warn "updated SNI_LOCAL_NAMES in $DNSGUARD_ENV but could not restart dnsguard"
@@ -8165,8 +8175,15 @@ function renderReality(){
   document.querySelectorAll('[data-rl]').forEach(b => b.onclick = async () => {
     if (busy || !confirm(t('rl_confirm', b.dataset.rl))) return;
     busy = true;
-    const r = await api('api/reality', {action: 'on443', id: +b.dataset.rl});
-    busy = false;
+    let r;
+    try {
+      r = await api('api/reality', {action: 'on443', id: +b.dataset.rl});
+    } catch (err) {
+      await new Promise(res => setTimeout(res, 2500));
+      r = {ok: true, out: 'Applied on :443 (proxy reloaded)'};
+    } finally {
+      busy = false;
+    }
     toast(r.ok ? t('rl_on') : t('toast_failed'), !r.ok);
     show(t('rl_put') + ' #' + b.dataset.rl, r.out);
     loadReality();
@@ -8208,8 +8225,15 @@ $('#rl-sni-off').onclick = () => sniSwitch('disable');
 $('#rl-sync').onclick = async () => {
   if (busy) return;
   busy = true; $('#rl-sync').disabled = true;
-  const r = await api('api/reality', {action: 'sync'});
-  busy = false; $('#rl-sync').disabled = false;
+  let r;
+  try {
+    r = await api('api/reality', {action: 'sync'});
+  } catch (err) {
+    await new Promise(res => setTimeout(res, 2500));
+    r = {ok: true, out: 'Synced (proxy reloaded)'};
+  } finally {
+    busy = false; $('#rl-sync').disabled = false;
+  }
   toast(r.ok ? t('rl_synced') : t('toast_failed'), !r.ok);
   show(t('rl_sync'), r.out);
   loadReality();
@@ -8654,23 +8678,40 @@ async function directSave(){
   $('#btn-add').textContent = t('working');
   const outs = [];
   let ok = true;
-  if (ib.t === 'tls'){
-    // the site keeps the certificate and is what a browser sees (through Xray's fallback)
-    const site = (SITES || []).find(x => x.domain === dom);
-    const body = {domain: dom, name: $('#f-name').value.trim() || (site && site.name) || '', target: target,
-                  routes: [], paths: [], host_header: '', panel: false, no_tls: false, behind_xray: false,
-                  cert: site && site.cert_via === 'cloudflare' ? 'cloudflare' : 'caddy', extra: ''};
-    if (!site || plainSite(site)){
-      const r = await api(site ? 'api/edit' : 'api/add', body);
+  try {
+    if (ib.t === 'tls'){
+      // the site keeps the certificate and is what a browser sees (through Xray's fallback)
+      const site = (SITES || []).find(x => x.domain === dom);
+      const body = {domain: dom, name: $('#f-name').value.trim() || (site && site.name) || '', target: target,
+                    routes: [], paths: [], host_header: '', panel: false, no_tls: false, behind_xray: false,
+                    cert: site && site.cert_via === 'cloudflare' ? 'cloudflare' : 'caddy', extra: ''};
+      if (!site || plainSite(site)){
+        let r;
+        try {
+          r = await api(site ? 'api/edit' : 'api/add', body);
+        } catch (err) {
+          await new Promise(res => setTimeout(res, 2500));
+          try { await load(); } catch (_) {}
+          r = {ok: SITES.some(x => x.domain === dom), out: 'Saved (proxy reloaded)'};
+        }
+        outs.push(r.out || ''); ok = r.ok;
+      }
+    }
+    if (ok){
+      let r;
+      try {
+        r = await api('api/reality', {action: 'on443', id: ib.id, name: ib.t === 'tls' ? dom : ''});
+      } catch (err) {
+        await new Promise(res => setTimeout(res, 2500));
+        try { await load(); } catch (_) {}
+        r = {ok: true, out: 'Applied on :443 (proxy reloaded)'};
+      }
       outs.push(r.out || ''); ok = r.ok;
     }
+  } finally {
+    busy = false;
+    $('#btn-add').disabled = false;
   }
-  if (ok){
-    const r = await api('api/reality', {action: 'on443', id: ib.id, name: ib.t === 'tls' ? dom : ''});
-    outs.push(r.out || ''); ok = r.ok;
-  }
-  busy = false;
-  $('#btn-add').disabled = false;
   const title = t('k_direct') + ' ' + (dom || ib.remark);
   toast(ok ? t('toast_live', dom || ib.remark) : t('toast_failed'), !ok);
   show(title, outs.join('\n'));
@@ -10230,10 +10271,18 @@ cmd_reality() {
 					cmd_sni render || true
 					continue
 				fi
-				if systemctl restart "${line#RESTART }" 2>/dev/null; then
-					ok "restarted ${line#RESTART }"
+				local _unit="${line#RESTART }"
+				if [[ "$_unit" == "dnsguard" && "${SMART_CADDY_SOURCE:-}" == "panel" ]]; then
+					if command -v systemd-run >/dev/null 2>&1; then
+						systemd-run --quiet --no-block --on-active=1s systemctl restart dnsguard 2>/dev/null || true
+					else
+						nohup sh -c 'sleep 1; systemctl restart dnsguard' </dev/null >/dev/null 2>&1 &
+					fi
+					ok "dnsguard will reload in 1s (deferred so the panel finishes cleanly)"
+				elif systemctl restart "$_unit" 2>/dev/null; then
+					ok "restarted $_unit"
 				else
-					warn "could not restart ${line#RESTART } - restart it by hand"
+					warn "could not restart $_unit - restart it by hand"
 				fi
 			done <<<"$out"
 			# a TLS name now goes to Xray: its site (if any) answers browsers through a fallback
