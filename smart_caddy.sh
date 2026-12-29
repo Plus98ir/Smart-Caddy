@@ -20,10 +20,13 @@
 # =============================================================================
 set -euo pipefail
 
-VERSION="1.8.7"
+VERSION="1.8.8"
 SELF_NAME="smart-caddy"
 
 # --- changes (newest first; the panel shows the last two) ---
+# v1.8.8 | 2026-12-29
+#  en: Real visitor IP behind Fastly CDN: add official Fastly edge IP ranges to Caddy trusted_proxies and read Fastly-Client-IP alongside CF-Connecting-IP, preventing Fastly edge IPs from flooding x-ui IP logs.
+#  fa: تشخیص IP واقعی کاربر پشت CDN فستلی (Fastly): اضافه شدن رنج‌های رسمی Fastly به trusted_proxies در Caddy و خواندن هدر Fastly-Client-IP در کنار CF-Connecting-IP تا IPهای لبه Fastly در لاگ IP پنل x-ui پر نشوند.
 # v1.8.7 | 2026-12-29
 #  en: Fix panel hanging on "Working..." when putting/taking an inbound on :443 (Direct on 443 / Reality tab) or running repair behind DNSGuard: defer DNSGuard restart by 1s so the HTTP response finishes cleanly, and wrap all Direct/Reality actions in resilient try/catch/finally recovery.
 #  fa: رفع کامل باگ گیر کردن روی «در حال انجام…» هنگام قرار دادن یا برداشتن کانفیگ روی پورت 443 (Direct on 443 / تب Reality) و تعمیر پشت DNSGuard: ریستارت DNSGuard با ۱ ثانیه تأخیر انجام می‌شود و تمام دکمه‌های پنل در برابر قطعی لحظه‌ای محافظت شدند.
@@ -1338,6 +1341,7 @@ ensure_h3_off() {
 # =============================================================================
 
 CF_RANGES="173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32"
+FASTLY_RANGES="23.235.32.0/20 43.249.72.0/22 74.122.24.0/22 90.98.0.0/17 90.98.128.0/18 103.244.50.0/24 103.245.222.0/23 103.245.224.0/24 104.156.80.0/20 140.248.64.0/18 140.248.128.0/17 146.75.0.0/17 151.101.0.0/16 157.52.64.0/18 167.82.0.0/17 167.82.128.0/20 167.82.160.0/20 167.82.224.0/20 172.111.64.0/18 185.31.16.0/22 199.27.72.0/21 199.232.0.0/16 2a04:4e40::/32 2a04:4e42::/31 2a04:4e44::/32"
 
 ip_is_cloudflare() {
 	python3 -c 'import ipaddress, sys
@@ -1444,12 +1448,12 @@ PY
 
 # real_ip_fix <global|site> <file> - print the updated text (unchanged if nothing to do)
 real_ip_fix() {
-	python3 - "$1" "$2" "$CF_RANGES" <<'PY'
+	python3 - "$1" "$2" "$CF_RANGES $FASTLY_RANGES" <<'PY'
 import re, sys
 kind, path, cf = sys.argv[1], sys.argv[2], sys.argv[3]
 lines = open(path).read().split("\n")
-CF = ["# Cloudflare edges: take the real visitor IP from CF-Connecting-IP",
-      "trusted_proxies static " + cf, "client_ip_headers CF-Connecting-IP"]
+CF = ["# Cloudflare & Fastly edges: take the real visitor IP from CF-Connecting-IP / Fastly-Client-IP",
+      "trusted_proxies static " + cf, "client_ip_headers CF-Connecting-IP Fastly-Client-IP"]
 
 def depth(s):
     s = re.sub(r'"[^"]*"', "", s.split("#", 1)[0])
@@ -1486,7 +1490,16 @@ if kind == "global":
             continue          # loopback (behind Xray): the visitor comes in via PROXY protocol
         body = "\n".join(lines[a:b])
         if "trusted_proxies" in body or "client_ip_headers" in body:
-            continue          # someone decided already
+            # Upgrade older Smart-Caddy Cloudflare-only blocks to include Fastly ranges + Fastly-Client-IP
+            if "CF-Connecting-IP" in body and "Fastly-Client-IP" not in body:
+                for k in range(a, b):
+                    if lines[k].lstrip().startswith("# Cloudflare edges:"):
+                        lines[k] = "\t\t" + CF[0]
+                    elif lines[k].lstrip().startswith("trusted_proxies static "):
+                        lines[k] = "\t\t" + CF[1]
+                    elif lines[k].lstrip().startswith("client_ip_headers "):
+                        lines[k] = "\t\t" + CF[2]
+            continue
         lines[b:b] = ["\t\t" + c for c in CF]
     print("\n".join(lines), end="")
     sys.exit(0)
